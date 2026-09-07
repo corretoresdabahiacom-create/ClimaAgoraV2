@@ -19,22 +19,55 @@ function timeAgo(iso: string): string {
   return h === 1 ? "há 1 hora" : `há ${h} horas`;
 }
 
-// Constrói os pontos de uma linha de tendência real, a partir das
-// próximas horas de temperatura já disponíveis (mesmo dado usado na
-// Previsão Horária) — nunca um desenho decorativo aleatório.
-function buildSparklinePoints(temps: number[], width: number, height: number): string {
-  if (temps.length < 2) return "";
+// Extrai só a hora (ex: "18") de um horário ISO do Open-Meteo
+// ("2026-09-07T18:00"), sem passar por Date/fuso-horário — evita
+// ambiguidade de timezone, mesma abordagem usada na Previsão Horária.
+function hourLabel(iso: string): string {
+  const hh = iso.split("T")[1]?.slice(0, 2) ?? "";
+  return `${Number(hh)}h`;
+}
+
+interface SparklinePoint {
+  x: number;
+  y: number;
+  value: number;
+}
+
+interface SparklineData {
+  pointsStr: string;
+  areaStr: string;
+  minPoint: SparklinePoint;
+  maxPoint: SparklinePoint;
+}
+
+// Constrói a linha de tendência real a partir das próximas horas de
+// temperatura já disponíveis (mesmo dado da Previsão Horária) — nunca
+// um desenho decorativo aleatório. Retorna também onde ficam o ponto
+// mais alto e mais baixo, para exibir a temperatura exata ali (dado
+// real, sem poluir o card com um número por hora).
+function buildSparklineData(temps: number[], width: number, height: number): SparklineData | null {
+  if (temps.length < 2) return null;
   const min = Math.min(...temps);
   const max = Math.max(...temps);
   const span = Math.max(max - min, 1);
   const stepX = width / (temps.length - 1);
-  return temps
-    .map((t, i) => {
-      const x = i * stepX;
-      const y = height - ((t - min) / span) * height;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+
+  const points: SparklinePoint[] = temps.map((t, i) => ({
+    x: i * stepX,
+    y: height - ((t - min) / span) * height,
+    value: t,
+  }));
+
+  const pointsStr = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  // Mesmos pontos da linha, fechando a forma embaixo -> preenchimento
+  // sutil sob a curva, ajuda o olho a perceber "subindo/descendo" mais
+  // rápido que uma linha fina sozinha.
+  const areaStr = `0,${height} ${pointsStr} ${width},${height}`;
+
+  const minIdx = temps.indexOf(min);
+  const maxIdx = temps.indexOf(max);
+
+  return { pointsStr, areaStr, minPoint: points[minIdx], maxPoint: points[maxIdx] };
 }
 
 export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
@@ -44,9 +77,13 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
   const todaySource = weather.daily[0]?.source;
   const sourceLabel = todaySource === "inmet" ? "INMET + Open-Meteo" : "Open-Meteo";
 
-  const nextHours = weather.hourly.slice(0, 12);
+  // 24h em vez de 12h — mostra um trecho maior da tendência real do dia.
+  const CHART_W = 300;
+  const CHART_H = 46;
+  const nextHours = weather.hourly.slice(0, 24);
   const temps = nextHours.map((h) => h.temp);
-  const sparklinePoints = buildSparklinePoints(temps, 300, 40);
+  const sparkline = buildSparklineData(temps, CHART_W, CHART_H);
+  const lastHour = nextHours[nextHours.length - 1];
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -108,22 +145,70 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
           </div>
         </div>
 
-        {sparklinePoints && (
+        {sparkline && (
           <div className="mt-4">
-            <div className="flex justify-between text-[10px] text-[var(--text-faint)] font-medium uppercase tracking-wide mb-1.5">
+            <div className="flex justify-between text-[10px] text-[var(--text-faint)] font-medium uppercase tracking-wide mb-1">
               <span>Tendência de agora</span>
-              <span>+{nextHours.length}h</span>
+              <span>Próximas {nextHours.length}h</span>
             </div>
-            <svg viewBox="0 0 300 40" preserveAspectRatio="none" className="w-full h-10 block">
+
+            <svg
+              viewBox={`0 0 ${CHART_W} ${CHART_H + 14}`}
+              preserveAspectRatio="none"
+              className="w-full block"
+              style={{ height: CHART_H + 14 }}
+            >
+              <defs>
+                <linearGradient id="sparkline-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--clay)" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="var(--clay)" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+
+              {/* Preenchimento sutil sob a curva */}
+              <polygon points={sparkline.areaStr} fill="url(#sparkline-fill)" stroke="none" />
+
+              {/* A linha de tendência em si */}
               <polyline
-                points={sparklinePoints}
+                points={sparkline.pointsStr}
                 fill="none"
                 stroke="var(--clay)"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
+
+              {/* Ponto e valor mais alto — dado real, não decorativo */}
+              <circle cx={sparkline.maxPoint.x} cy={sparkline.maxPoint.y} r="2.5" fill="var(--clay)" />
+              <text
+                x={Math.min(Math.max(sparkline.maxPoint.x, 14), CHART_W - 14)}
+                y={sparkline.maxPoint.y > 12 ? sparkline.maxPoint.y - 7 : sparkline.maxPoint.y + 14}
+                textAnchor="middle"
+                fontSize="9"
+                fontWeight="600"
+                fill="var(--text-primary)"
+              >
+                {Math.round(sparkline.maxPoint.value)}°
+              </text>
+
+              {/* Ponto e valor mais baixo */}
+              <circle cx={sparkline.minPoint.x} cy={sparkline.minPoint.y} r="2.5" fill="var(--text-faint)" />
+              <text
+                x={Math.min(Math.max(sparkline.minPoint.x, 14), CHART_W - 14)}
+                y={sparkline.minPoint.y < CHART_H - 6 ? sparkline.minPoint.y + 14 : sparkline.minPoint.y - 7}
+                textAnchor="middle"
+                fontSize="9"
+                fontWeight="600"
+                fill="var(--text-faint)"
+              >
+                {Math.round(sparkline.minPoint.value)}°
+              </text>
             </svg>
+
+            <div className="flex justify-between text-[9.5px] text-[var(--text-faint)] mt-0.5">
+              <span>Agora</span>
+              {lastHour && <span>{hourLabel(lastHour.time)}</span>}
+            </div>
           </div>
         )}
 
