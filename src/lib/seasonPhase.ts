@@ -69,7 +69,7 @@ export function getCurrentSeason(date: Date = new Date()) {
   // (ex: janeiro ainda está dentro do Verão iniciado em dezembro do
   // ano anterior).
   const boundaries: { season: SeasonIndex; start: Date }[] = [];
-  for (const y of [year - 1, year, year + 1]) {
+  for (const y of [year - 1, year, year + 1, year + 2]) {
     for (let s = 0; s < 4; s++) {
       boundaries.push({ season: s as SeasonIndex, start: getSeasonStart(y, s as SeasonIndex) });
     }
@@ -81,6 +81,11 @@ export function getCurrentSeason(date: Date = new Date()) {
     if (boundaries[i].start.getTime() <= date.getTime()) currentIndex = i;
   }
   if (currentIndex === -1) currentIndex = 0;
+  // Salvaguarda: nunca deixa faltar o "próximo" no array, mesmo em
+  // datas extremas — evita crash silencioso que derrubaria o card
+  // inteiro sem erro visível na tela (bem provavelmente a causa real
+  // de ele não aparecer).
+  if (currentIndex >= boundaries.length - 1) currentIndex = boundaries.length - 2;
 
   const current = boundaries[currentIndex];
   const next = boundaries[currentIndex + 1];
