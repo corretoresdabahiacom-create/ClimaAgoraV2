@@ -31,6 +31,7 @@ interface SparklinePoint {
   x: number;
   y: number;
   value: number;
+  index: number;
 }
 
 interface SparklineData {
@@ -43,8 +44,9 @@ interface SparklineData {
 // Constrói a linha de tendência real a partir das próximas horas de
 // temperatura já disponíveis (mesmo dado da Previsão Horária) — nunca
 // um desenho decorativo aleatório. Retorna também onde ficam o ponto
-// mais alto e mais baixo, para exibir a temperatura exata ali (dado
-// real, sem poluir o card com um número por hora).
+// mais alto e mais baixo (com índice, pra buscar o horário real
+// correspondente), para exibir a temperatura exata ali (dado real, sem
+// poluir o card com um número por hora).
 function buildSparklineData(temps: number[], width: number, height: number): SparklineData | null {
   if (temps.length < 2) return null;
   const min = Math.min(...temps);
@@ -56,12 +58,10 @@ function buildSparklineData(temps: number[], width: number, height: number): Spa
     x: i * stepX,
     y: height - ((t - min) / span) * height,
     value: t,
+    index: i,
   }));
 
   const pointsStr = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  // Mesmos pontos da linha, fechando a forma embaixo -> preenchimento
-  // sutil sob a curva, ajuda o olho a perceber "subindo/descendo" mais
-  // rápido que uma linha fina sozinha.
   const areaStr = `0,${height} ${pointsStr} ${width},${height}`;
 
   const minIdx = temps.indexOf(min);
@@ -153,10 +153,10 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
             </div>
 
             <svg
-              viewBox={`0 0 ${CHART_W} ${CHART_H + 14}`}
+              viewBox={`0 0 ${CHART_W} ${CHART_H + 24}`}
               preserveAspectRatio="none"
               className="w-full block"
-              style={{ height: CHART_H + 14 }}
+              style={{ height: CHART_H + 24 }}
             >
               <defs>
                 <linearGradient id="sparkline-fill" x1="0" y1="0" x2="0" y2="1">
@@ -178,11 +178,11 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
                 strokeLinejoin="round"
               />
 
-              {/* Ponto e valor mais alto — dado real, não decorativo */}
+              {/* Ponto, valor e horário mais alto — tudo dado real */}
               <circle cx={sparkline.maxPoint.x} cy={sparkline.maxPoint.y} r="2.5" fill="var(--clay)" />
               <text
-                x={Math.min(Math.max(sparkline.maxPoint.x, 14), CHART_W - 14)}
-                y={sparkline.maxPoint.y > 12 ? sparkline.maxPoint.y - 7 : sparkline.maxPoint.y + 14}
+                x={Math.min(Math.max(sparkline.maxPoint.x, 16), CHART_W - 16)}
+                y={sparkline.maxPoint.y > 20 ? sparkline.maxPoint.y - 15 : sparkline.maxPoint.y + 13}
                 textAnchor="middle"
                 fontSize="9"
                 fontWeight="600"
@@ -190,18 +190,36 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
               >
                 {Math.round(sparkline.maxPoint.value)}°
               </text>
+              <text
+                x={Math.min(Math.max(sparkline.maxPoint.x, 16), CHART_W - 16)}
+                y={sparkline.maxPoint.y > 20 ? sparkline.maxPoint.y - 6 : sparkline.maxPoint.y + 22}
+                textAnchor="middle"
+                fontSize="7"
+                fill="var(--text-faint)"
+              >
+                {nextHours[sparkline.maxPoint.index] && hourLabel(nextHours[sparkline.maxPoint.index].time)}
+              </text>
 
-              {/* Ponto e valor mais baixo */}
+              {/* Ponto, valor e horário mais baixo */}
               <circle cx={sparkline.minPoint.x} cy={sparkline.minPoint.y} r="2.5" fill="var(--text-faint)" />
               <text
-                x={Math.min(Math.max(sparkline.minPoint.x, 14), CHART_W - 14)}
-                y={sparkline.minPoint.y < CHART_H - 6 ? sparkline.minPoint.y + 14 : sparkline.minPoint.y - 7}
+                x={Math.min(Math.max(sparkline.minPoint.x, 16), CHART_W - 16)}
+                y={sparkline.minPoint.y < CHART_H - 6 ? sparkline.minPoint.y + 15 : sparkline.minPoint.y - 15}
                 textAnchor="middle"
                 fontSize="9"
                 fontWeight="600"
                 fill="var(--text-faint)"
               >
                 {Math.round(sparkline.minPoint.value)}°
+              </text>
+              <text
+                x={Math.min(Math.max(sparkline.minPoint.x, 16), CHART_W - 16)}
+                y={sparkline.minPoint.y < CHART_H - 6 ? sparkline.minPoint.y + 24 : sparkline.minPoint.y - 6}
+                textAnchor="middle"
+                fontSize="7"
+                fill="var(--text-faint)"
+              >
+                {nextHours[sparkline.minPoint.index] && hourLabel(nextHours[sparkline.minPoint.index].time)}
               </text>
             </svg>
 
