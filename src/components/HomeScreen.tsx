@@ -83,7 +83,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
     <div className="relative min-h-dvh flex flex-col" style={{ background: "var(--bg)" }}>
       <AchievementToast achievementId={justUnlocked} onDismiss={dismissJustUnlocked} />
       {showHelp && <HelpGuideModal onClose={() => setShowHelp(false)} />}
-      <div className="w-full max-w-md sm:max-w-2xl md:max-w-4xl mx-auto flex flex-col flex-1 pb-6 pl-5">
+      <div className="w-full max-w-md sm:max-w-2xl md:max-w-4xl mx-auto flex flex-col flex-1 pb-6">
         <div
           className="relative flex items-center justify-between gap-1.5 flex-wrap px-6 shrink-0"
           style={{ paddingTop: "max(5rem, env(safe-area-inset-top))" }}
@@ -183,6 +183,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
           <ForecastPeriodSelector value={forecastDays} onChange={changeForecastDays} />
           <DailyForecast daily={weather.daily} isAdmin={user.role === "admin"} />
           <MoonPhaseCard />
+          <SeasonCard />
           <OnThisDayCard lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
           <CustomPeriodExplorer lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
           <TideCard lat={weather.lat} lon={weather.lon} />

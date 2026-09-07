@@ -55,7 +55,10 @@ export function AdminScreen({ currentUser, onBack }: Props) {
   return (
     <div className="sky-clear-night sky-vignette relative min-h-dvh pb-10">
       <div className="w-full max-w-md mx-auto">
-      <div className="relative flex items-center gap-3 px-5 pt-16">
+      <div
+        className="relative flex items-center gap-3 px-5"
+        style={{ paddingTop: "max(3.5rem, env(safe-area-inset-top))" }}
+      >
         <button onClick={onBack} className="glass rounded-full p-2" aria-label="Voltar">
           <ArrowLeft className="w-4 h-4" />
         </button>
