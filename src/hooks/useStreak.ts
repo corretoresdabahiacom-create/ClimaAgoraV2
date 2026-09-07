@@ -8,7 +8,18 @@ interface StreakData {
 }
 
 function todayStr(): string {
-  return new Date().toISOString().split("T")[0]; // YYYY-MM-DD, fuso local do dispositivo
+  // IMPORTANTE: toISOString() sempre retorna UTC, nunca o horário local
+  // — usar isso aqui faria o "dia" virar à meia-noite UTC (21h em
+  // horário de Brasília), não à meia-noite real do aparelho do usuário.
+  // Construímos a string manualmente a partir dos componentes LOCAIS de
+  // data (getFullYear/getMonth/getDate), que respeitam o fuso horário
+  // real do dispositivo, seja qual for (funciona igual em qualquer
+  // fuso do Brasil, sem precisar fixar "America/Sao_Paulo").
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function daysBetween(a: string, b: string): number {
