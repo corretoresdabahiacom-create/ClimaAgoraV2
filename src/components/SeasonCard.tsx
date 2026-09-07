@@ -67,40 +67,12 @@ export function SeasonCard() {
   return (
     <div className="px-5 mt-5">
       <div className="glass rounded-3xl p-4 flex flex-col items-center text-center">
-        <div className="flex items-center gap-1.5 mb-3 self-stretch justify-center relative">
+        <div className="flex items-center gap-1.5 mb-3 self-stretch justify-center">
           <Leaf className="w-4 h-4 text-white/50" />
           <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide">
             Estação do Ano {!isToday && `· ${fmt(targetDate)}`}
           </p>
-          <button
-            onClick={() => setSearching((s) => !s)}
-            aria-label="Ver estação em outra data"
-            className={`absolute right-0 w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition ${
-              searching ? "bg-sky-400/30 text-sky-300" : "bg-white/10 text-white/60 hover:bg-white/20"
-            }`}
-          >
-            <CalendarSearch className="w-3 h-3" />
-          </button>
         </div>
-
-        {searching && (
-          <div className="flex items-center gap-2 mb-3 animate-fade-in">
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-black/25 rounded-lg px-2.5 py-1.5 text-xs outline-none"
-            />
-            {!isToday && (
-              <button
-                onClick={() => setSelectedDate(todayStr)}
-                className="text-[11px] text-white/55 underline"
-              >
-                Voltar a hoje
-              </button>
-            )}
-          </div>
-        )}
 
         <SeasonWheel current={info.season} />
 
@@ -120,6 +92,33 @@ export function SeasonCard() {
         <p className="text-[11px] text-white/60 mt-1">
           Próxima: {info.nextSeasonName} em {fmt(info.nextSeasonStartsAt)}
         </p>
+
+        <button
+          onClick={() => setSearching((s) => !s)}
+          className="flex items-center gap-1.5 text-[11px] text-sky-300 font-semibold mt-3"
+        >
+          <CalendarSearch className="w-3.5 h-3.5" />
+          Ver Estação em outra data
+        </button>
+
+        {searching && (
+          <div className="flex items-center gap-2 mt-2.5 animate-fade-in">
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="bg-black/25 rounded-lg px-2.5 py-1.5 text-xs outline-none"
+            />
+            {!isToday && (
+              <button
+                onClick={() => setSelectedDate(todayStr)}
+                className="text-[11px] text-white/55 underline"
+              >
+                Voltar a hoje
+              </button>
+            )}
+          </div>
+        )}
 
         <p className="text-[10px] text-white/40 mt-3">
           Calculado por astronomia real (equinócios/solstícios), não por data fixa

@@ -182,9 +182,9 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
           <HealthAlertsCard lat={weather.lat} lon={weather.lon} />
           <ForecastPeriodSelector value={forecastDays} onChange={changeForecastDays} />
           <DailyForecast daily={weather.daily} isAdmin={user.role === "admin"} />
+          <OnThisDayCard lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
           <MoonPhaseCard />
           <SeasonCard />
-          <OnThisDayCard lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
           <CustomPeriodExplorer lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
           <TideCard lat={weather.lat} lon={weather.lon} />
           <AlertPreferencesCard prefs={alertPrefs} onSave={savePreferences} />
