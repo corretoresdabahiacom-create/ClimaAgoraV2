@@ -17,6 +17,7 @@ import { AlertsPanel } from "./AlertsPanel";
 import { AdCarousel } from "./AdCarousel";
 import { UvIndexCard } from "./UvIndexCard";
 import { MoonPhaseCard } from "./MoonPhaseCard";
+import { SeasonCard } from "./SeasonCard";
 import { ForecastPeriodSelector } from "./ForecastPeriodSelector";
 import { NewsPanel } from "./NewsPanel";
 import { AirQualityCard } from "./AirQualityCard";
