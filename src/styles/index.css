@@ -209,3 +209,9 @@ body {
 .leaflet-control-attribution a {
   color: var(--text-secondary) !important;
 }
+
+/* Mapa-base do radar (OpenStreetMap claro) escurecido para o tema do
+   app — só a camada de base; a camada de chuva mantém as cores reais. */
+.radar-base-tiles {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.5);
+}

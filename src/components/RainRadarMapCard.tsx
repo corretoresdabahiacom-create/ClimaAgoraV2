@@ -103,10 +103,14 @@ export function RainRadarMapCard({ lat, lon }: { lat: number; lon: number }) {
       dragging: !isTouch,
     });
     map.attributionControl.setPrefix(false);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      subdomains: "abcd",
+    // Mapa-base: OpenStreetMap padrão, escurecido por CSS (classe
+    // radar-base-tiles no index.css) para combinar com o app. Antes era o
+    // CARTO "dark_all", que passou a exigir chave de API e começou a
+    // desenhar "API KEY REQUIRED" por cima do mapa.
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution: "© OpenStreetMap © CARTO · radar © RainViewer",
+      className: "radar-base-tiles",
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · radar © RainViewer',
     }).addTo(map);
     markerRef.current = L.circleMarker([lat, lon], {
       radius: 6,

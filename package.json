@@ -12,6 +12,7 @@
   "dependencies": {
     "@neaps/tide-predictor": "^0.11.0",
     "firebase": "^12.15.0",
+    "gifenc": "^1.0.3",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.546.0",
     "react": "^18.3.1",
