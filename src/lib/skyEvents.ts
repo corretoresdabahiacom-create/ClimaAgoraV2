@@ -1,51 +1,52 @@
-// Horários de nascer/pôr do Sol e da Lua, posição da Lua no céu e fase —
+// Horários de nascer/pôr do Sol e da Lua, posição no céu e fase da Lua —
 // para o card "Nascer e Pôr do Sol" / "Nascer da Lua".
 //
 // Uma fonte só para os quatro eventos: a biblioteca Astronomy Engine
 // (MIT), conferida neste projeto contra o Observatório Naval dos EUA
 // (USNO) em 29/09/2026 para Salvador, Porto Alegre e Manaus — diferença
-// de até 1 minuto nos horários do Sol e da Lua. (Antes o Sol vinha do
-// Open-Meteo e a Lua daqui, e o mesmo pôr do sol podia aparecer com 1
-// minuto de diferença em dois lugares do card.)
+// de até 1 minuto nos horários do Sol e da Lua.
 //
-// O nascer do sol do Open-Meteo continua sendo usado só para descobrir o
-// FUSO da cidade: ele vem no horário local ("2026-09-29T05:18", sem fuso)
-// e, comparando com o instante real calculado aqui, sabemos o fuso — assim
-// os horários aparecem certos mesmo para uma cidade em outro fuso que o do
-// celular.
+// O nascer do sol do Open-Meteo é usado só para descobrir o FUSO da
+// cidade: ele vem no horário local ("2026-09-29T05:18", sem fuso) e,
+// comparando com o instante real calculado aqui, sabemos o fuso — assim
+// os horários aparecem certos mesmo para uma cidade em outro fuso que o
+// do celular.
+//
+// O card mostra três "ciclos" (cada um = um nascer e o pôr seguinte),
+// cada um uma única vez:
+//   De dia:  Sol de hoje (no arco) · Lua · Sol do próximo dia
+//   À noite: Lua do período (no arco) · Sol · Lua do próximo dia
 
 import type * as AstronomyNS from "astronomy-engine";
 
 type Astro = typeof AstronomyNS;
 
-export type SkyKind = "sunrise" | "sunset" | "moonrise" | "moonset";
-
-export interface SkyEvent {
-  kind: SkyKind;
+export interface SkyTime {
   ms: number; // instante real (epoch ms)
   label: string; // "05:18"
-  day: string; // "hoje" | "amanhã" | "ontem" | "30/09"
+  day: string; // "hoje" | "amanhã" | "ontem" | "01/10"
   past: boolean;
+}
+
+export interface Cycle {
+  rise: SkyTime | null;
+  set: SkyTime | null;
 }
 
 export interface SkyState {
   offsetMin: number; // fuso da cidade em minutos (Brasília = -180)
   isDay: boolean;
-  sun: { riseMs: number | null; setMs: number | null; progress: number | null };
+  // Ciclo mostrado no arco: o Sol de hoje (de dia) ou a Lua do período (à
+  // noite) — e a posição do astro nele (null = ainda não nasceu).
+  main: Cycle & { progress: number | null };
+  // As duas linhas de baixo, na ordem pedida.
+  rows: { title: string; body: "sun" | "moon"; cycle: Cycle }[];
   moon: {
     phaseAngle: number; // 0 = nova, 90 = quarto crescente, 180 = cheia, 270 = quarto minguante
     illumination: number; // 0..1
     name: string;
     up: boolean;
-    riseMs: number | null; // janela mostrada no arco
-    setMs: number | null;
-    progress: number | null; // posição no arco (0..1) se estiver acima do horizonte
   };
-  // Linha do tempo em ordem: o último evento que já aconteceu + os 4
-  // próximos. Cada evento aparece uma única vez.
-  timeline: SkyEvent[];
-  // Quanto tempo depois (ou antes) do pôr do Sol a Lua nasce "hoje".
-  moonriseVsSunsetMin: number | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -84,16 +85,17 @@ export function computeSky(
 ): SkyState {
   const obs = new A.Observer(lat, lon, 0);
 
-  // Todos os eventos de um corpo entre `from` e `to`, em ordem.
-  function collect(body: AstronomyNS.Body, dir: 1 | -1, kind: SkyKind, from: number, to: number) {
-    const out: { kind: SkyKind; ms: number }[] = [];
+  // Todos os nasceres (dir=+1) ou pores (dir=-1) de um astro entre `from`
+  // e `to`, em ordem.
+  function collect(body: AstronomyNS.Body, dir: 1 | -1, from: number, to: number): number[] {
+    const out: number[] = [];
     let t = from;
-    for (let guard = 0; guard < 10 && t < to; guard++) {
+    for (let guard = 0; guard < 12 && t < to; guard++) {
       const r = A.SearchRiseSet(body, obs, dir, new Date(t), (to - t) / DAY_MS);
       if (!r) break;
       const ms = r.date.getTime();
       if (ms > to) break;
-      out.push({ kind, ms });
+      out.push(ms);
       t = ms + 60_000;
     }
     return out;
@@ -107,75 +109,69 @@ export function computeSky(
     riseCalc != null ? Math.round((riseWall - riseCalc) / 60_000 / 15) * 15 : -new Date(nowMs).getTimezoneOffset();
 
   const from = nowMs - 1.3 * DAY_MS;
-  const to = nowMs + 1.7 * DAY_MS;
-  const all = [
-    ...collect(A.Body.Sun, 1, "sunrise", from, to),
-    ...collect(A.Body.Sun, -1, "sunset", from, to),
-    ...collect(A.Body.Moon, 1, "moonrise", from, to),
-    ...collect(A.Body.Moon, -1, "moonset", from, to),
-  ].sort((a, b) => a.ms - b.ms);
+  const to = nowMs + 3.2 * DAY_MS;
+  const ev = {
+    sunrise: collect(A.Body.Sun, 1, from, to),
+    sunset: collect(A.Body.Sun, -1, from, to),
+    moonrise: collect(A.Body.Moon, 1, from, to),
+    moonset: collect(A.Body.Moon, -1, from, to),
+  };
+  const last = (list: number[], before: number) => [...list].reverse().find((t) => t <= before) ?? null;
+  const next = (list: number[], after: number) => list.find((t) => t > after) ?? null;
 
-  const lastOf = (k: SkyKind) => [...all].reverse().find((e) => e.kind === k && e.ms <= nowMs)?.ms ?? null;
-  const nextOf = (k: SkyKind, after = nowMs) => all.find((e) => e.kind === k && e.ms > after)?.ms ?? null;
+  const t = (ms: number | null): SkyTime | null =>
+    ms == null ? null : { ms, label: formatAt(ms, offsetMin), day: dayLabel(ms, offsetMin, nowMs), past: ms <= nowMs };
 
-  // Sol: é dia se o último evento do Sol foi um nascer.
-  const lastSunrise = lastOf("sunrise");
-  const lastSunset = lastOf("sunset");
-  const isDay = lastSunrise != null && (lastSunset == null || lastSunrise > lastSunset);
-  const sunRiseMs = isDay ? lastSunrise : nextOf("sunrise");
-  const sunSetMs = isDay ? nextOf("sunset") : null;
-  const sunProgress =
-    isDay && sunRiseMs != null && sunSetMs != null ? (nowMs - sunRiseMs) / (sunSetMs - sunRiseMs) : null;
+  // Um ciclo: o nascer e o pôr logo depois dele.
+  const cycleFromRise = (riseList: number[], setList: number[], riseMs: number | null): Cycle => ({
+    rise: t(riseMs),
+    set: t(riseMs != null ? next(setList, riseMs) : null),
+  });
+  // O ciclo "atual" de um astro: se está no céu, o do último nascer; se
+  // não, o do próximo nascer.
+  function currentCycle(riseList: number[], setList: number[]) {
+    const lr = last(riseList, nowMs);
+    const ls = last(setList, nowMs);
+    const up = lr != null && (ls == null || lr > ls);
+    return { up, cycle: cycleFromRise(riseList, setList, up ? lr : next(riseList, nowMs)) };
+  }
+  // O ciclo seguinte a um ciclo (o próximo nascer depois do pôr dele).
+  function followingCycle(riseList: number[], setList: number[], c: Cycle): Cycle {
+    const after = c.set?.ms ?? c.rise?.ms ?? nowMs;
+    return cycleFromRise(riseList, setList, next(riseList, after));
+  }
 
-  // Lua: está no céu se o último evento dela foi um nascer.
-  const lastMoonrise = lastOf("moonrise");
-  const lastMoonset = lastOf("moonset");
-  const up = lastMoonrise != null && (lastMoonset == null || lastMoonrise > lastMoonset);
-  const winRise = up ? lastMoonrise : nextOf("moonrise");
-  const winSet = winRise != null ? nextOf("moonset", winRise) : null;
-  const moonProgress =
-    up && winRise != null && winSet != null ? Math.min(1, Math.max(0, (nowMs - winRise) / (winSet - winRise))) : null;
+  const sun = currentCycle(ev.sunrise, ev.sunset);
+  const moon = currentCycle(ev.moonrise, ev.moonset);
+  const isDay = sun.up;
+
+  const progressOf = (c: Cycle, up: boolean) =>
+    up && c.rise && c.set ? Math.min(1, Math.max(0, (nowMs - c.rise.ms) / (c.set.ms - c.rise.ms))) : null;
+
+  let main: SkyState["main"];
+  let rows: SkyState["rows"];
+  if (isDay) {
+    main = { ...sun.cycle, progress: progressOf(sun.cycle, true) };
+    rows = [
+      { title: "Lua", body: "moon", cycle: moon.cycle },
+      { title: "Sol · próximo dia", body: "sun", cycle: followingCycle(ev.sunrise, ev.sunset, sun.cycle) },
+    ];
+  } else {
+    main = { ...moon.cycle, progress: progressOf(moon.cycle, moon.up) };
+    rows = [
+      { title: "Sol", body: "sun", cycle: sun.cycle },
+      { title: "Lua · próximo dia", body: "moon", cycle: followingCycle(ev.moonrise, ev.moonset, moon.cycle) },
+    ];
+  }
 
   const phaseAngle = A.MoonPhase(new Date(nowMs));
   const illumination = A.Illumination(A.Body.Moon, new Date(nowMs)).phase_fraction;
 
-  // Linha do tempo: o último evento passado + os 4 próximos.
-  const past = all.filter((e) => e.ms <= nowMs);
-  const future = all.filter((e) => e.ms > nowMs).slice(0, 4);
-  const picked = [...past.slice(-1), ...future];
-  const timeline: SkyEvent[] = picked.map((e) => ({
-    kind: e.kind,
-    ms: e.ms,
-    label: formatAt(e.ms, offsetMin),
-    day: dayLabel(e.ms, offsetMin, nowMs),
-    past: e.ms <= nowMs,
-  }));
-
-  // Pôr do Sol "de hoje" (o próximo, de dia; o que acabou de acontecer, à
-  // noite) e o nascer da Lua mais próximo dele.
-  const refSunset = isDay ? nextOf("sunset") : lastSunset;
-  let moonriseVsSunsetMin: number | null = null;
-  if (refSunset != null) {
-    const near = all
-      .filter((e) => e.kind === "moonrise" && Math.abs(e.ms - refSunset) <= 12.5 * 3_600_000)
-      .sort((a, b) => Math.abs(a.ms - refSunset) - Math.abs(b.ms - refSunset))[0];
-    if (near) moonriseVsSunsetMin = Math.round((near.ms - refSunset) / 60_000);
-  }
-
   return {
     offsetMin,
     isDay,
-    sun: { riseMs: sunRiseMs, setMs: sunSetMs, progress: sunProgress },
-    moon: {
-      phaseAngle,
-      illumination,
-      name: moonPhaseName(phaseAngle),
-      up,
-      riseMs: winRise,
-      setMs: winSet,
-      progress: moonProgress,
-    },
-    timeline,
-    moonriseVsSunsetMin,
+    main,
+    rows,
+    moon: { phaseAngle, illumination, name: moonPhaseName(phaseAngle), up: moon.up },
   };
 }
