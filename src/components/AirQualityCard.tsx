@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Wind, ChevronDown } from "lucide-react";
+import { Wind, ChevronDown, CalendarRange } from "lucide-react";
 import type { AirQuality } from "../types";
 
 // Escala oficial US AQI (EPA) — categorias e faixas padronizadas
 // internacionalmente, não inventadas por este app.
-function getAqiLevel(aqi: number) {
+export function getAqiLevel(aqi: number) {
   if (aqi <= 50)
     return { label: "Boa", color: "text-emerald-300", bar: "bg-emerald-400", advice: "Ar limpo, sem restrições." };
   if (aqi <= 100)
@@ -23,7 +23,15 @@ function getAqiLevel(aqi: number) {
   return { label: "Perigosa", color: "text-rose-400", bar: "bg-rose-500", advice: "Evite sair de casa se possível." };
 }
 
-export function AirQualityCard({ airQuality }: { airQuality: AirQuality | null }) {
+export function AirQualityCard({
+  airQuality,
+  onCompare,
+  comparing,
+}: {
+  airQuality: AirQuality | null;
+  onCompare?: () => void;
+  comparing?: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
   if (!airQuality || airQuality.usAqi == null) return null;
 
@@ -78,6 +86,18 @@ export function AirQualityCard({ airQuality }: { airQuality: AirQuality | null }
             </div>
           )}
         </>
+      )}
+      {onCompare && (
+        <button
+          onClick={onCompare}
+          aria-expanded={comparing}
+          className={`flex items-center gap-1.5 text-[11px] font-semibold mt-3 text-left ${
+            comparing ? "text-white/60" : "text-sky-300"
+          }`}
+        >
+          <CalendarRange className="w-3.5 h-3.5 shrink-0" />
+          Comparar outras datas
+        </button>
       )}
     </div>
   );

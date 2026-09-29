@@ -10,6 +10,7 @@ export function SimpleBarChart({
   unit,
   height = 140,
   maxOverride,
+  decimals = 1,
   selectedIndex,
   onBarClick,
 }: {
@@ -20,6 +21,8 @@ export function SimpleBarChart({
   // usarem exatamente a mesma escala vertical, para que as barras sejam
   // comparáveis visualmente entre os dois gráficos.
   maxOverride?: number;
+  // Casas decimais do número em cima da barra (chuva/UV: 1; AQI: 0).
+  decimals?: number;
   selectedIndex?: number | null;
   onBarClick?: (index: number) => void;
 }) {
@@ -46,7 +49,7 @@ export function SimpleBarChart({
               key={i}
               type={clickable ? "button" : undefined}
               onClick={clickable ? () => onBarClick!(i) : undefined}
-              className={`flex flex-col items-center justify-end shrink-0 ${
+              className={`flex flex-col items-center justify-end shrink-0 ${dense ? "" : "flex-1 min-w-0"} ${
                 clickable ? "cursor-pointer" : ""
               } ${selected ? "opacity-100" : clickable ? "opacity-90 hover:opacity-100" : ""}`}
               style={{ width: dense ? itemWidth : undefined, height: "100%" }}
@@ -58,11 +61,11 @@ export function SimpleBarChart({
                   <>
                     {d.value != null && d.value > 0 && (
                       <span className="text-[7px] text-white/55 mb-0.5 whitespace-nowrap">
-                        {d.value.toFixed(1)}
+                        {d.value.toFixed(decimals)}
                       </span>
                     )}
                     <div
-                      className={`w-full max-w-[18px] rounded-t-md transition-all ${
+                      className={`w-full max-w-[26px] rounded-t-md transition-all ${
                         d.isSecondary ? "bg-white/25" : "bg-gradient-to-t from-sky-500 to-sky-300"
                       } ${selected ? "ring-2 ring-white" : ""}`}
                       style={{ height: `${pct}%` }}

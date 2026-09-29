@@ -1,9 +1,9 @@
-import { Sun } from "lucide-react";
+import { Sun, CalendarRange } from "lucide-react";
 
 // Escala oficial de índice UV da Organização Mundial da Saúde — não é uma
 // classificação inventada, é o padrão internacional usado por qualquer
 // serviço meteorológico (INMET incluso).
-function getUvLevel(uv: number): { label: string; color: string; advice: string } {
+export function getUvLevel(uv: number): { label: string; color: string; advice: string } {
   if (uv < 3) {
     return {
       label: "Baixo",
@@ -39,7 +39,15 @@ function getUvLevel(uv: number): { label: string; color: string; advice: string 
   };
 }
 
-export function UvIndexCard({ uvIndex }: { uvIndex: number }) {
+export function UvIndexCard({
+  uvIndex,
+  onCompare,
+  comparing,
+}: {
+  uvIndex: number;
+  onCompare?: () => void;
+  comparing?: boolean;
+}) {
   const level = getUvLevel(uvIndex);
   const pct = Math.min(100, (uvIndex / 11) * 100);
 
@@ -64,6 +72,18 @@ export function UvIndexCard({ uvIndex }: { uvIndex: number }) {
         />
       </div>
       <p className="text-xs text-white/55 mt-auto">{level.advice}</p>
+      {onCompare && (
+        <button
+          onClick={onCompare}
+          aria-expanded={comparing}
+          className={`flex items-center gap-1.5 text-[11px] font-semibold mt-3 text-left ${
+            comparing ? "text-white/60" : "text-sky-300"
+          }`}
+        >
+          <CalendarRange className="w-3.5 h-3.5 shrink-0" />
+          Comparar outras datas
+        </button>
+      )}
     </div>
   );
 }

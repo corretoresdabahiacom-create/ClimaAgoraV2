@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, MapPinOff, ShieldCheck, LogOut, HelpCircle } from "lucide-react";
+import { Loader2, MapPinOff, ShieldCheck, LogOut, HelpCircle, X } from "lucide-react";
 import { useWeather } from "../hooks/useWeather";
 import { useStreak } from "../hooks/useStreak";
 import { useAchievements } from "../hooks/useAchievements";
@@ -26,6 +26,7 @@ import { SunArcCard } from "./SunArcCard";
 import { WindCompassCard } from "./WindCompassCard";
 import { TideCard } from "./TideCard";
 import { OnThisDayCard } from "./OnThisDayCard";
+import { PeriodComparison, type ComparisonMetric } from "./PeriodComparison";
 import { CustomPeriodExplorer } from "./CustomPeriodExplorer";
 import { HealthAlertsCard } from "./HealthAlertsCard";
 import { WeatherDetailsGrid } from "./WeatherDetailsGrid";
@@ -72,6 +73,11 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
   const codeInfo = weather ? getWeatherCodeInfo(weather.weatherCode) : null;
   const { theme, setTheme } = useTheme();
   const [showHelp, setShowHelp] = useState(false);
+  // Comparação de períodos aberta a partir dos cards de UV / Qualidade do
+  // Ar (que ficam lado a lado, em meia largura): o painel abre embaixo
+  // dos dois, na largura inteira, para os gráficos caberem.
+  const [compareMetric, setCompareMetric] = useState<"uv" | "aqi" | null>(null);
+  const toggleCompare = (m: "uv" | "aqi") => setCompareMetric((cur) => (cur === m ? null : m));
 
   const streak = useStreak(weather ? user.uid : null);
   const { justUnlocked, dismissJustUnlocked } = useAchievements(
@@ -172,15 +178,48 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
           <OnThisDayCard lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
           <AlertsPanel alerts={alerts} />
           <TriggeredAlertsBanner alerts={triggeredAlerts} />
-          <SunArcCard sunrise={weather.sunrise} sunset={weather.sunset} />
+          <SunArcCard sunrise={weather.sunrise} sunset={weather.sunset} lat={weather.lat} lon={weather.lon} />
           <div className="grid grid-cols-2 gap-3 px-5 mt-5">
             <div className="col-span-1">
-              <UvIndexCard uvIndex={weather.uvIndex} />
+              <UvIndexCard
+                uvIndex={weather.uvIndex}
+                onCompare={() => toggleCompare("uv")}
+                comparing={compareMetric === "uv"}
+              />
             </div>
             <div className="col-span-1">
-              <AirQualityCard airQuality={weather.airQuality} />
+              <AirQualityCard
+                airQuality={weather.airQuality}
+                onCompare={() => toggleCompare("aqi")}
+                comparing={compareMetric === "aqi"}
+              />
             </div>
           </div>
+          {compareMetric && (
+            <div className="px-5 mt-3">
+              <div className="glass rounded-3xl p-4 animate-fade-in">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide">
+                    {compareMetric === "uv" ? "Comparar Índice UV" : "Comparar Qualidade do Ar"}
+                  </p>
+                  <button
+                    onClick={() => setCompareMetric(null)}
+                    className="w-8 h-8 -m-1.5 rounded-full flex items-center justify-center text-white/60 hover:bg-white/10"
+                    aria-label="Fechar comparação"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <PeriodComparison
+                  key={compareMetric}
+                  metric={compareMetric as ComparisonMetric}
+                  lat={weather.lat}
+                  lon={weather.lon}
+                  isAdmin={user.role === "admin"}
+                />
+              </div>
+            </div>
+          )}
           <WindCompassCard windSpeed={weather.windSpeed} windDirection={weather.windDirection} />
           <HealthAlertsCard lat={weather.lat} lon={weather.lon} />
           <ForecastPeriodSelector value={forecastDays} onChange={changeForecastDays} />

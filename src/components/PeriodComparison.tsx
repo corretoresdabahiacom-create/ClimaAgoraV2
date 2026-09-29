@@ -1,35 +1,127 @@
 import { useState } from "react";
-import { Loader2, Search, Droplets } from "lucide-react";
+import { Loader2, Search, Droplets, Sun, Wind } from "lucide-react";
 import { SimpleBarChart } from "./SimpleBarChart";
+import { getUvLevel } from "./UvIndexCard";
+import { getAqiLevel } from "./AirQualityCard";
 
 // Compara duas janelas de datas escolhidas livremente pelo usuário (ex:
-// jan–jun de 2025 x jan–jun de 2026), com o volume de chuva REAL mês a
-// mês nos dois períodos. Reutiliza o endpoint /api/date-range-weather
-// (já existente, já 100% dado real: ERA5 histórico + previsão real até
-// 16 dias + "indisponível" explícito além disso) chamado uma vez para
-// cada período — nenhum dado é inventado ou estimado aqui.
+// jan–jun de 2025 x jan–jun de 2026), mês a mês, para três medidas:
+//
+// - "rain": volume de chuva REAL (soma do mês) — /api/date-range-weather
+//   (ERA5 histórico + previsão real até 16 dias).
+// - "uv": índice UV máximo de cada dia (média do mês) — /api/metric-range
+//   (arquivo de previsões dos modelos, Open-Meteo).
+// - "aqi": qualidade do ar, US AQI médio de cada dia (média do mês) —
+//   /api/metric-range (modelo CAMS/Copernicus, Open-Meteo).
+//
+// Cada período é buscado uma vez; tocar numa barra mostra os dias
+// daquele mês com o valor de cada um. Nenhum dado é inventado: dia sem
+// valor fica "sem dado" (barra cinza), nunca zero.
 
-interface DayPoint {
+export type ComparisonMetric = "rain" | "uv" | "aqi";
+
+interface NormDay {
   date: string; // YYYY-MM-DD
-  tempMax: number | null;
-  tempMin: number | null;
-  precipitationSum: number | null;
-  weatherCode: number | null;
+  value: number | null;
+  peak: number | null;
   source: "historical" | "forecast" | "unavailable";
 }
 
 interface MonthBucket {
   yearMonth: string; // YYYY-MM
-  precipitationSum: number | null;
+  value: number | null;
   unavailable: boolean; // todos os dias do mês sem dado
   partial: boolean; // alguns dias do mês sem dado
-  days: DayPoint[]; // dias reais desse mês, pro detalhe ao clicar
+  days: NormDay[]; // dias reais desse mês, pro detalhe ao clicar
 }
 
 interface RangeInput {
   start: string;
   end: string;
 }
+
+interface MetricDef {
+  chartTitle: string;
+  aggregate: "sum" | "mean";
+  decimals: number;
+  unit: string;
+  detailTitle: string;
+  summaryLabel: string;
+  emptyDetail: string;
+  sourceNote: string;
+  Icon: typeof Droplets;
+  fetchDays: (lat: number, lon: number, range: RangeInput) => Promise<NormDay[]>;
+  showDay: (d: NormDay) => boolean;
+  dayText: (d: NormDay) => string;
+  dayTone: (d: NormDay) => string;
+}
+
+async function getJson(url: string): Promise<any> {
+  const res = await fetch(url);
+  let body: any = null;
+  try {
+    body = await res.json();
+  } catch {
+    /* sem JSON */
+  }
+  if (!res.ok) throw new Error(body?.error || "Não foi possível buscar esse período.");
+  return body;
+}
+
+const METRICS: Record<ComparisonMetric, MetricDef> = {
+  rain: {
+    chartTitle: "Chuva por mês (mm)",
+    aggregate: "sum",
+    decimals: 1,
+    unit: "mm",
+    detailTitle: "dias com chuva",
+    summaryLabel: "Chuva total",
+    emptyDetail: "Sem chuva registrada nos dias com dado disponível.",
+    sourceNote: "Chuva real (ERA5 e previsão até 16 dias)",
+    Icon: Droplets,
+    fetchDays: async (lat, lon, r) => {
+      const body = await getJson(`/api/date-range-weather?lat=${lat}&lon=${lon}&start=${r.start}&end=${r.end}`);
+      return (body.current as { date: string; precipitationSum: number | null; source: NormDay["source"] }[]).map(
+        (d) => ({ date: d.date, value: d.precipitationSum, peak: d.precipitationSum, source: d.source }),
+      );
+    },
+    showDay: (d) => (d.value ?? 0) > 0,
+    dayText: (d) => `${d.value!.toFixed(1)}mm`,
+    dayTone: () => "text-white/80",
+  },
+  uv: {
+    chartTitle: "UV máximo médio por mês",
+    aggregate: "mean",
+    decimals: 1,
+    unit: "",
+    detailTitle: "UV máximo de cada dia",
+    summaryLabel: "UV máximo médio",
+    emptyDetail: "Sem dado de UV neste mês.",
+    sourceNote: "UV máximo do dia pelos modelos meteorológicos (Open-Meteo), com dado a partir de 2021",
+    Icon: Sun,
+    fetchDays: async (lat, lon, r) =>
+      (await getJson(`/api/metric-range?metric=uv&lat=${lat}&lon=${lon}&start=${r.start}&end=${r.end}`)).days,
+    showDay: (d) => d.value != null,
+    dayText: (d) => d.value!.toFixed(1),
+    dayTone: (d) => getUvLevel(d.value!).color,
+  },
+  aqi: {
+    chartTitle: "Qualidade do ar média por mês (US AQI)",
+    aggregate: "mean",
+    decimals: 0,
+    unit: "",
+    detailTitle: "qualidade do ar de cada dia (média · pico)",
+    summaryLabel: "Qualidade do ar média",
+    emptyDetail: "Sem dado de qualidade do ar neste mês.",
+    sourceNote: "US AQI do modelo CAMS/Copernicus (Open-Meteo), com dado a partir de 05/08/2022",
+    Icon: Wind,
+    fetchDays: async (lat, lon, r) =>
+      (await getJson(`/api/metric-range?metric=aqi&lat=${lat}&lon=${lon}&start=${r.start}&end=${r.end}`)).days,
+    showDay: (d) => d.value != null,
+    dayText: (d) => `${Math.round(d.value!)} · ${Math.round(d.peak ?? d.value!)}`,
+    dayTone: (d) => getAqiLevel(d.value!).color,
+  },
+};
 
 const MONTH_ABBREV = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
@@ -48,8 +140,19 @@ function fmtDayLabel(iso: string): string {
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
 
-function bucketByMonth(days: DayPoint[]): MonthBucket[] {
-  const byMonth = new Map<string, DayPoint[]>();
+function known(days: NormDay[]): NormDay[] {
+  return days.filter((d) => d.source !== "unavailable" && d.value != null);
+}
+
+function aggregate(days: NormDay[], how: "sum" | "mean"): number | null {
+  const k = known(days);
+  if (!k.length) return null;
+  const sum = k.reduce((acc, d) => acc + (d.value ?? 0), 0);
+  return Math.round((how === "sum" ? sum : sum / k.length) * 10) / 10;
+}
+
+function bucketByMonth(days: NormDay[], how: "sum" | "mean"): MonthBucket[] {
+  const byMonth = new Map<string, NormDay[]>();
   for (const d of days) {
     const ym = d.date.slice(0, 7);
     if (!byMonth.has(ym)) byMonth.set(ym, []);
@@ -58,13 +161,12 @@ function bucketByMonth(days: DayPoint[]): MonthBucket[] {
   return Array.from(byMonth.entries())
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([yearMonth, monthDays]) => {
-      const known = monthDays.filter((d) => d.source !== "unavailable");
-      const sum = known.reduce((acc, d) => acc + (d.precipitationSum ?? 0), 0);
+      const k = known(monthDays);
       return {
         yearMonth,
-        precipitationSum: known.length > 0 ? Math.round(sum * 10) / 10 : null,
-        unavailable: known.length === 0,
-        partial: known.length > 0 && known.length < monthDays.length,
+        value: aggregate(monthDays, how),
+        unavailable: k.length === 0,
+        partial: k.length > 0 && k.length < monthDays.length,
         days: monthDays,
       };
     });
@@ -78,16 +180,14 @@ function defaultRanges(): { a: RangeInput; b: RangeInput } {
   };
 }
 
-async function fetchDays(lat: number, lon: number, range: RangeInput): Promise<DayPoint[]> {
-  const res = await fetch(
-    `/api/date-range-weather?lat=${lat}&lon=${lon}&start=${range.start}&end=${range.end}`,
-  );
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.error || "Não foi possível buscar esse período.");
-  return body.current as DayPoint[];
+function rangeTitle(r: RangeInput): string {
+  const a = fmtMonthFull(r.start.slice(0, 7));
+  const b = fmtMonthFull(r.end.slice(0, 7));
+  return a === b ? a : `${a} a ${b}`;
 }
 
 function MonthChart({
+  def,
   title,
   buckets,
   max,
@@ -95,6 +195,7 @@ function MonthChart({
   selected,
   onSelect,
 }: {
+  def: MetricDef;
   title: string;
   buckets: MonthBucket[];
   max: number;
@@ -104,27 +205,29 @@ function MonthChart({
 }) {
   const chartData = buckets.map((b) => ({
     label: fmtMonthShort(b.yearMonth),
-    value: b.precipitationSum,
+    value: b.value,
     unavailable: b.unavailable,
     isSecondary: color === "secondary",
   }));
 
   const selectedBucket = selected != null ? buckets[selected] : null;
-  const rainyDays = selectedBucket
-    ? selectedBucket.days.filter((d) => d.source !== "unavailable" && (d.precipitationSum ?? 0) > 0)
+  const shownDays = selectedBucket
+    ? selectedBucket.days.filter((d) => d.source !== "unavailable" && d.value != null && def.showDay(d))
     : [];
+  const compactGrid = def.aggregate === "mean";
 
   return (
     <div>
       <p className="text-[10px] text-white/55 mb-1.5">
-        Chuva por mês (mm) — <span className={color === "primary" ? "text-sky-300" : "text-white/70"}>{title}</span>
+        {def.chartTitle} — <span className={color === "primary" ? "text-sky-300" : "text-white/70"}>{title}</span>
       </p>
       {buckets.length === 0 ? (
         <p className="text-[11px] text-white/45">Sem dado para este período.</p>
       ) : (
         <SimpleBarChart
           data={chartData}
-          unit="mm"
+          unit={def.unit}
+          decimals={def.decimals}
           maxOverride={max}
           selectedIndex={selected}
           onBarClick={(i) => onSelect(selected === i ? null : i)}
@@ -134,24 +237,31 @@ function MonthChart({
       {selectedBucket && (
         <div className="mt-2 bg-black/25 rounded-xl p-3 animate-fade-in">
           <p className="text-[10px] font-semibold text-white/70 mb-1.5">
-            {fmtMonthFull(selectedBucket.yearMonth)} — dias com chuva
+            {fmtMonthFull(selectedBucket.yearMonth)} — {def.detailTitle}
           </p>
           {selectedBucket.partial && (
-            <p className="text-[9.5px] text-amber-300/80 mb-1.5">
-              Alguns dias deste mês ainda não têm dado disponível.
-            </p>
+            <p className="text-[9.5px] text-amber-300/80 mb-1.5">Alguns dias deste mês não têm dado disponível.</p>
           )}
-          {rainyDays.length === 0 ? (
-            <p className="text-[10.5px] text-white/50">Sem chuva registrada nos dias com dado disponível.</p>
+          {shownDays.length === 0 ? (
+            <p className="text-[10.5px] text-white/50">{def.emptyDetail}</p>
+          ) : compactGrid ? (
+            <ul className={`grid gap-x-3 gap-y-1 ${def.decimals === 0 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3 sm:grid-cols-5"}`}>
+              {shownDays.map((d) => (
+                <li key={d.date} className="flex items-center justify-between gap-1 text-[10.5px]">
+                  <span className="text-white/50 tabular-nums">{fmtDayLabel(d.date)}</span>
+                  <span className={`font-semibold tabular-nums ${def.dayTone(d)}`}>{def.dayText(d)}</span>
+                </li>
+              ))}
+            </ul>
           ) : (
             <ul className="flex flex-col gap-1">
-              {rainyDays.map((d) => (
+              {shownDays.map((d) => (
                 <li key={d.date} className="flex items-center justify-between text-[10.5px] text-white/75">
                   <span className="flex items-center gap-1">
-                    <Droplets className="w-3 h-3 text-sky-300" />
+                    <def.Icon className="w-3 h-3 text-sky-300" />
                     {fmtDayLabel(d.date)}
                   </span>
-                  <span className="font-semibold">{d.precipitationSum!.toFixed(1)}mm</span>
+                  <span className={`font-semibold ${def.dayTone(d)}`}>{def.dayText(d)}</span>
                 </li>
               ))}
             </ul>
@@ -162,35 +272,51 @@ function MonthChart({
   );
 }
 
-export function PeriodComparison({ lat, lon, isAdmin }: { lat: number; lon: number; isAdmin?: boolean }) {
+export function PeriodComparison({
+  lat,
+  lon,
+  isAdmin,
+  metric = "rain",
+}: {
+  lat: number;
+  lon: number;
+  isAdmin?: boolean;
+  metric?: ComparisonMetric;
+}) {
+  const def = METRICS[metric];
   const initial = defaultRanges();
   const [rangeA, setRangeA] = useState<RangeInput>(initial.a);
   const [rangeB, setRangeB] = useState<RangeInput>(initial.b);
-  const [bucketsA, setBucketsA] = useState<MonthBucket[] | null>(null);
-  const [bucketsB, setBucketsB] = useState<MonthBucket[] | null>(null);
+  const [daysA, setDaysA] = useState<NormDay[] | null>(null);
+  const [daysB, setDaysB] = useState<NormDay[] | null>(null);
+  const [shownA, setShownA] = useState<RangeInput>(initial.a);
+  const [shownB, setShownB] = useState<RangeInput>(initial.b);
   const [selectedA, setSelectedA] = useState<number | null>(null);
   const [selectedB, setSelectedB] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleCompare() {
-    setLoading(true);
     setError(null);
-    setBucketsA(null);
-    setBucketsB(null);
+    if (!rangeA.start || !rangeA.end || !rangeB.start || !rangeB.end) {
+      setError("Preencha as datas dos dois períodos.");
+      return;
+    }
+    if (rangeA.end < rangeA.start || rangeB.end < rangeB.start) {
+      setError("A data final precisa ser depois da data inicial, nos dois períodos.");
+      return;
+    }
+    setLoading(true);
+    setDaysA(null);
+    setDaysB(null);
     setSelectedA(null);
     setSelectedB(null);
     try {
-      if (new Date(rangeA.end) < new Date(rangeA.start) || new Date(rangeB.end) < new Date(rangeB.start)) {
-        setError("A data final precisa ser depois da data inicial, nos dois períodos.");
-        return;
-      }
-      const [daysA, daysB] = await Promise.all([
-        fetchDays(lat, lon, rangeA),
-        fetchDays(lat, lon, rangeB),
-      ]);
-      setBucketsA(bucketByMonth(daysA));
-      setBucketsB(bucketByMonth(daysB));
+      const [a, b] = await Promise.all([def.fetchDays(lat, lon, rangeA), def.fetchDays(lat, lon, rangeB)]);
+      setDaysA(a);
+      setDaysB(b);
+      setShownA(rangeA);
+      setShownB(rangeB);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha de conexão.");
     } finally {
@@ -198,51 +324,47 @@ export function PeriodComparison({ lat, lon, isAdmin }: { lat: number; lon: numb
     }
   }
 
+  const bucketsA = daysA ? bucketByMonth(daysA, def.aggregate) : null;
+  const bucketsB = daysB ? bucketByMonth(daysB, def.aggregate) : null;
   const combinedMax =
-    bucketsA && bucketsB
-      ? Math.max(
-          1,
-          ...[...bucketsA, ...bucketsB].map((b) => b.precipitationSum ?? 0),
-        )
-      : 1;
+    bucketsA && bucketsB ? Math.max(1, ...[...bucketsA, ...bucketsB].map((b) => b.value ?? 0)) : 1;
+  const totalA = daysA ? aggregate(daysA, def.aggregate) : null;
+  const totalB = daysB ? aggregate(daysB, def.aggregate) : null;
+  const fmtTotal = (v: number | null) =>
+    v == null ? "sem dado" : `${v.toFixed(def.decimals)}${def.unit ? ` ${def.unit}` : ""}`;
+
+  const dateCls = "flex-1 bg-black/25 rounded-lg px-1.5 py-1.5 text-[11px] outline-none min-w-0";
 
   return (
-    <div className="mt-3 pt-3 border-t border-white/10 flex flex-col gap-3 animate-fade-in">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] text-white/50">Período A</span>
-          <div className="flex items-center gap-1">
-            <input
-              type="date"
-              value={rangeA.start}
-              onChange={(e) => setRangeA((r) => ({ ...r, start: e.target.value }))}
-              className="flex-1 bg-black/25 rounded-lg px-1.5 py-1.5 text-[11px] outline-none min-w-0"
-            />
-            <input
-              type="date"
-              value={rangeA.end}
-              onChange={(e) => setRangeA((r) => ({ ...r, end: e.target.value }))}
-              className="flex-1 bg-black/25 rounded-lg px-1.5 py-1.5 text-[11px] outline-none min-w-0"
-            />
+    <div className="mt-3 pt-3 border-t border-white/10 flex flex-col gap-3 animate-fade-in text-left">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {(
+          [
+            ["Período A", rangeA, setRangeA],
+            ["Período B", rangeB, setRangeB],
+          ] as const
+        ).map(([label, range, setRange]) => (
+          <div key={label} className="flex flex-col gap-1">
+            <span className="text-[10px] text-white/50">{label}</span>
+            <div className="flex items-center gap-1">
+              <input
+                type="date"
+                value={range.start}
+                onChange={(e) => setRange((r) => ({ ...r, start: e.target.value }))}
+                className={dateCls}
+                aria-label={`${label}: data inicial`}
+              />
+              <span className="text-white/40 text-[10px]">até</span>
+              <input
+                type="date"
+                value={range.end}
+                onChange={(e) => setRange((r) => ({ ...r, end: e.target.value }))}
+                className={dateCls}
+                aria-label={`${label}: data final`}
+              />
+            </div>
           </div>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] text-white/50">Período B</span>
-          <div className="flex items-center gap-1">
-            <input
-              type="date"
-              value={rangeB.start}
-              onChange={(e) => setRangeB((r) => ({ ...r, start: e.target.value }))}
-              className="flex-1 bg-black/25 rounded-lg px-1.5 py-1.5 text-[11px] outline-none min-w-0"
-            />
-            <input
-              type="date"
-              value={rangeB.end}
-              onChange={(e) => setRangeB((r) => ({ ...r, end: e.target.value }))}
-              className="flex-1 bg-black/25 rounded-lg px-1.5 py-1.5 text-[11px] outline-none min-w-0"
-            />
-          </div>
-        </div>
+        ))}
       </div>
 
       <button
@@ -258,8 +380,24 @@ export function PeriodComparison({ lat, lon, isAdmin }: { lat: number; lon: numb
 
       {bucketsA && bucketsB && (
         <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                [shownA, totalA, "text-sky-300"],
+                [shownB, totalB, "text-white/80"],
+              ] as const
+            ).map(([r, total, cls], i) => (
+              <div key={i} className="bg-black/20 rounded-xl px-3 py-2">
+                <p className="text-[9.5px] text-white/45">
+                  {def.summaryLabel} · {rangeTitle(r)}
+                </p>
+                <p className={`text-base font-semibold tabular-nums ${cls}`}>{fmtTotal(total)}</p>
+              </div>
+            ))}
+          </div>
           <MonthChart
-            title={`${rangeA.start.slice(0, 7)} a ${rangeA.end.slice(0, 7)}`}
+            def={def}
+            title={rangeTitle(shownA)}
             buckets={bucketsA}
             max={combinedMax}
             color="primary"
@@ -267,7 +405,8 @@ export function PeriodComparison({ lat, lon, isAdmin }: { lat: number; lon: numb
             onSelect={setSelectedA}
           />
           <MonthChart
-            title={`${rangeB.start.slice(0, 7)} a ${rangeB.end.slice(0, 7)}`}
+            def={def}
+            title={rangeTitle(shownB)}
             buckets={bucketsB}
             max={combinedMax}
             color="secondary"
@@ -276,15 +415,16 @@ export function PeriodComparison({ lat, lon, isAdmin }: { lat: number; lon: numb
           />
           {[...bucketsA, ...bucketsB].some((b) => b.unavailable) && (
             <p className="text-[10px] text-amber-300/80">
-              Meses além de ~16 dias no futuro não têm previsão real disponível — barras cinzas
-              indicam ausência de dado, nunca zero.
+              Barras cinzas são meses sem dado disponível (fora do período coberto pela fonte ou além da
+              previsão) — nunca zero.
             </p>
           )}
         </div>
       )}
 
       <p className="text-[10px] text-white/40">
-        Toque numa barra para ver os dias de chuva daquele mês. Dado real{isAdmin && " · Open-Meteo (ERA5)"}
+        Toque numa barra para ver os dias daquele mês. {def.sourceNote}
+        {isAdmin && " · Open-Meteo"}.
       </p>
     </div>
   );
