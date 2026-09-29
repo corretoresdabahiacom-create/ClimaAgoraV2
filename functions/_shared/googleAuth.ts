@@ -38,19 +38,52 @@ async function importPrivateKey(pem: string): Promise<CryptoKey> {
   );
 }
 
-// Cache simples em memória do isolate — evita gerar um token novo a
-// cada chamada dentro da mesma execução (tokens do Google duram 1h).
-let cachedToken: { token: string; expiresAt: number } | null = null;
+// Cache em memória do isolate, UM TOKEN POR CONJUNTO DE ESCOPOS.
+//
+// Antes havia um único token para tudo: como todas as rotas /api rodam no
+// mesmo Worker, o token pedido por uma rota (ex.: Firestore + push, em
+// cada consulta de clima) era reaproveitado por outra que precisa de
+// outra permissão (ex.: Identity Toolkit, no painel do admin) — e a
+// chamada falhava por até 1 hora. Agora a chave do cache é a conta de
+// serviço + a lista de escopos, então cada rota recebe um token com
+// exatamente as permissões que pediu. Pedidos simultâneos do mesmo
+// conjunto compartilham a mesma promessa (um só JWT assinado).
+const tokenCache = new Map<string, { token: string; expiresAt: number }>();
+const inFlight = new Map<string, Promise<string>>();
 
 export async function getGoogleAccessToken(
   serviceAccountJson: string,
   scopes: string[],
 ): Promise<string> {
-  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) {
-    return cachedToken.token;
-  }
-
   const sa: ServiceAccount = JSON.parse(serviceAccountJson);
+  const key = `${sa.client_email}|${[...new Set(scopes)].sort().join(" ")}`;
+
+  const cached = tokenCache.get(key);
+  if (cached && cached.expiresAt > Date.now() + 60_000) {
+    return cached.token;
+  }
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+
+  const promise = requestAccessToken(sa, scopes).then(
+    (result) => {
+      tokenCache.set(key, result);
+      inFlight.delete(key);
+      return result.token;
+    },
+    (err) => {
+      inFlight.delete(key);
+      throw err;
+    },
+  );
+  inFlight.set(key, promise);
+  return promise;
+}
+
+async function requestAccessToken(
+  sa: ServiceAccount,
+  scopes: string[],
+): Promise<{ token: string; expiresAt: number }> {
   const now = Math.floor(Date.now() / 1000);
 
   const header = { alg: "RS256", typ: "JWT" };
@@ -86,8 +119,8 @@ export async function getGoogleAccessToken(
   }
 
   const data: any = await res.json();
-  cachedToken = { token: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 };
-  return data.access_token;
+  if (!data?.access_token) throw new Error("Resposta do Google sem access_token.");
+  return { token: data.access_token, expiresAt: Date.now() + Number(data.expires_in ?? 3600) * 1000 };
 }
 
 export function getProjectId(serviceAccountJson: string): string {

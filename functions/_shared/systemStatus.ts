@@ -1,3 +1,5 @@
+import { removeFcmTokens, sendFcm } from "./fcm";
+
 // Monitoramento real de disponibilidade das fontes de dado — grava o
 // status em Firestore e notifica todo admin cadastrado quando uma fonte
 // MUDA de "no ar" para "fora do ar" (nunca notifica repetidamente a
@@ -66,15 +68,13 @@ async function notifyAdmins(accessToken: string, projectId: string, message: str
       const doc = row.document;
       if (!doc) continue;
       const tokens = doc.fields?.fcmTokens ? (doc.fields.fcmTokens.arrayValue?.values || []).map((v: any) => v.stringValue) : [];
+      const uid = String(doc.name || "").split("/").pop() || "";
+      const dead: string[] = [];
       for (const token of tokens) {
-        await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: { token, notification: { title: "ClimaAgora — Aviso do Sistema", body: message } },
-          }),
-        });
+        const result = await sendFcm(accessToken, projectId, token, "ClimaAgora — Aviso do Sistema", message);
+        if (result === "invalid") dead.push(token);
       }
+      if (dead.length > 0) await removeFcmTokens(accessToken, projectId, uid, dead);
     }
   } catch {
     // Falha ao notificar não deve derrubar a resposta ao usuário.

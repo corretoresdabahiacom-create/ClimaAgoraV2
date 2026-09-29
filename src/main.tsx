@@ -9,8 +9,10 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
-// Registra o service worker só em produção — em desenvolvimento local
-// (npm run dev) ele atrapalharia o hot-reload do Vite.
+// Registra o service worker ÚNICO do app (cache + push) só em produção —
+// em desenvolvimento local (npm run dev) ele atrapalharia o hot-reload do
+// Vite. Aparelhos que tinham o antigo /firebase-messaging-sw.js passam a
+// usar este na primeira abertura, sem perder a inscrição de push.
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {

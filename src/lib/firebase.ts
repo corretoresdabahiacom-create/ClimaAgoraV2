@@ -27,6 +27,7 @@ import {
   onSnapshot,
   serverTimestamp,
   Timestamp,
+  arrayUnion,
 } from "firebase/firestore";
 import {
   getMessaging,
@@ -77,6 +78,7 @@ export {
   onSnapshot,
   serverTimestamp,
   Timestamp,
+  arrayUnion,
   getMessaging,
   getFcmToken,
   onMessage,

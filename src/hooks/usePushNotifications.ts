@@ -5,12 +5,13 @@ import {
   doc,
   getDoc,
   setDoc,
+  arrayUnion,
   getMessaging,
   getFcmToken,
-  onMessage,
   isMessagingSupported,
   VAPID_KEY,
 } from "../lib/firebase";
+import { getAppServiceWorker } from "../lib/serviceWorker";
 
 // browserPermission = o que o navegador reporta (default/granted/denied) —
 // uma vez concedida ou negada, só o próprio usuário consegue mudar isso
@@ -33,6 +34,8 @@ export function usePushNotifications(uid: string | null) {
   const [appEnabled, setAppEnabled] = useState(false);
   const [disabledByUser, setDisabledByUser] = useState(false);
   const autoAttemptedRef = useRef(false);
+  const knownTokensRef = useRef<string[]>([]);
+  const syncedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +60,7 @@ export function usePushNotifications(uid: string | null) {
       if (cancelled) return;
       const data = snap.exists() ? snap.data() : {};
       const tokens: string[] = data.fcmTokens ?? [];
+      knownTokensRef.current = tokens;
       setAppEnabled(tokens.length > 0);
       setDisabledByUser(data.pushDisabledByUser === true);
     });
@@ -78,24 +82,34 @@ export function usePushNotifications(uid: string | null) {
               ? "disabled"
               : "default";
 
-  // Enquanto o app está ABERTO e em foco, mensagens chegam por aqui
-  // (não pelo service worker, que só trata em segundo plano/fechado).
+  // (O push com o app aberto é exibido por src/lib/foregroundPush.ts,
+  // ligado no App inteiro — não depende desta tela estar montada.)
+
+  // Sincroniza o token DESTE aparelho a cada abertura: o token do FCM
+  // pode mudar (renovação, troca do service worker), e um token velho no
+  // banco faz o push não chegar. Só roda com o push ligado e permissão
+  // concedida; se o token atual já está salvo, não grava nada.
   useEffect(() => {
-    if (status !== "enabled") return;
-    let unsub: (() => void) | undefined;
-    isMessagingSupported().then((supported) => {
-      if (!supported) return;
-      const messaging = getMessaging(app);
-      unsub = onMessage(messaging, (payload) => {
-        const title = payload.notification?.title || "ClimaAgora";
-        const body = payload.notification?.body || "";
-        if (Notification.permission === "granted") {
-          new Notification(title, { body, icon: "/icon-192.png" });
+    if (!uid || syncedRef.current) return;
+    if (browserPermission !== "granted" || !appEnabled || disabledByUser || !VAPID_KEY) return;
+    syncedRef.current = true;
+    (async () => {
+      try {
+        if (!(await isMessagingSupported())) return;
+        const registration = await getAppServiceWorker();
+        const token = await getFcmToken(getMessaging(app), {
+          vapidKey: VAPID_KEY,
+          serviceWorkerRegistration: registration,
+        });
+        if (token && !knownTokensRef.current.includes(token)) {
+          await setDoc(doc(db, "users", uid), { fcmTokens: arrayUnion(token) }, { merge: true });
+          knownTokensRef.current = [...knownTokensRef.current, token];
         }
-      });
-    });
-    return () => unsub?.();
-  }, [status]);
+      } catch {
+        // Sem rede ou sem suporte agora: tenta de novo na próxima abertura.
+      }
+    })();
+  }, [uid, browserPermission, appEnabled, disabledByUser]);
 
   const enable = useCallback(async () => {
     if (!uid) return { ok: false, reason: "not_logged_in" as const };
@@ -108,7 +122,10 @@ export function usePushNotifications(uid: string | null) {
     if (permission !== "granted") return { ok: false, reason: "denied" as const };
 
     try {
-      const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+      // O MESMO service worker do app (/sw.js), que agora também recebe o
+      // push. Antes era registrado outro (/firebase-messaging-sw.js) no
+      // mesmo escopo, e o /sw.js o substituía na abertura seguinte.
+      const registration = await getAppServiceWorker();
       const messaging = getMessaging(app);
       const token = await getFcmToken(messaging, {
         vapidKey: VAPID_KEY,
@@ -116,14 +133,17 @@ export function usePushNotifications(uid: string | null) {
       });
       if (!token) return { ok: false, reason: "no_token" as const };
 
-      const ref = doc(db, "users", uid);
-      const snap = await getDoc(ref);
-      const existing: string[] = snap.exists() ? snap.data().fcmTokens ?? [] : [];
-      if (!existing.includes(token)) {
-        await setDoc(ref, { fcmTokens: [...existing, token], pushDisabledByUser: false }, { merge: true });
-      } else {
-        await setDoc(ref, { pushDisabledByUser: false }, { merge: true });
-      }
+      // arrayUnion: acrescenta sem apagar um token salvo ao mesmo tempo
+      // por outro aparelho.
+      await setDoc(
+        doc(db, "users", uid),
+        { fcmTokens: arrayUnion(token), pushDisabledByUser: false },
+        { merge: true },
+      );
+      knownTokensRef.current = knownTokensRef.current.includes(token)
+        ? knownTokensRef.current
+        : [...knownTokensRef.current, token];
+      syncedRef.current = true;
       setAppEnabled(true);
       setDisabledByUser(false);
       return { ok: true as const };
@@ -157,6 +177,7 @@ export function usePushNotifications(uid: string | null) {
     if (!uid) return { ok: false as const };
     try {
       await setDoc(doc(db, "users", uid), { fcmTokens: [], pushDisabledByUser: true }, { merge: true });
+      knownTokensRef.current = [];
       setAppEnabled(false);
       setDisabledByUser(true);
       return { ok: true as const };

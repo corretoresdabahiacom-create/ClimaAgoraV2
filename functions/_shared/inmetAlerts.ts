@@ -3,10 +3,8 @@
 // quanto por /api/check-and-notify-alerts (verificação periódica para
 // disparar notificações push).
 
-import { stateNameToUf } from "./brazilStates";
-import { resolveIbgeCode } from "./ibgeMunicipios";
+import { locate } from "./location";
 
-const NOMINATIM_USER_AGENT = "ClimaAgora/2.0 (contato via app; uso nao comercial)";
 const RADAR_BASE = "https://radarmeteorologico.com.br/api/v1";
 
 export interface InmetAlertResult {
@@ -22,21 +20,6 @@ export interface InmetAlertResult {
   sourceUrl: string;
 }
 
-async function reverseGeocode(lat: number, lon: number) {
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=pt-BR&zoom=10`;
-    const res = await fetch(url, { headers: { "User-Agent": NOMINATIM_USER_AGENT } });
-    if (!res.ok) return null;
-    const data: any = await res.json();
-    const addr = data?.address || {};
-    const city =
-      addr.city || addr.town || addr.village || addr.municipality || addr.county || "";
-    return { city, state: addr.state || "" };
-  } catch {
-    return null;
-  }
-}
-
 function toIso(inmetDate: string): string {
   if (!inmetDate) return new Date().toISOString();
   return inmetDate.replace(" ", "T") + ":00-03:00";
@@ -46,19 +29,12 @@ export async function fetchInmetAlertsForCoords(
   lat: number,
   lon: number,
 ): Promise<InmetAlertResult[]> {
-  const location = await reverseGeocode(lat, lon);
-  const uf = stateNameToUf(location?.state);
-  if (!location?.city || !uf) return [];
-
-  // Mesma fonte oficial (IBGE) usada em weather.ts e health-alerts.ts —
-  // antes esta função usava a busca própria do radarmeteorologico.com.br
-  // para achar o código, o que podia (em teoria) resolver um código
-  // diferente do usado pelo restante do app para a mesma coordenada.
-  // Unificado para garantir que TODA feature do app sempre resolva
-  // exatamente o mesmo município para a mesma localização.
-  const ibgeCodeStr = await resolveIbgeCode(location.city, uf);
-  const ibgeCode = ibgeCodeStr ? Number(ibgeCodeStr) : null;
-  if (!ibgeCode) return [];
+  // Mesmo município (UF + código IBGE) usado pelo clima e pelo card de
+  // arboviroses — a lógica única fica em functions/_shared/location.ts.
+  const location = await locate(lat, lon);
+  const uf = location?.uf;
+  const ibgeCode = location?.ibgeCode ? Number(location.ibgeCode) : null;
+  if (!uf || !ibgeCode) return [];
 
   try {
     const res = await fetch(`${RADAR_BASE}/alertas?uf=${uf}`);

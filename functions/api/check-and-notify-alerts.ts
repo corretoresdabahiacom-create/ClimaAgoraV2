@@ -14,34 +14,11 @@
 import { getGoogleAccessToken, getProjectId } from "../_shared/googleAuth";
 import { listUsersWithPushTokens, updateSeenAlertIds } from "../_shared/firestoreRest";
 import { fetchInmetAlertsForCoords } from "../_shared/inmetAlerts";
+import { removeFcmTokens, sendFcm } from "../_shared/fcm";
 
 interface Env {
   FIREBASE_SERVICE_ACCOUNT_JSON: string;
   CRON_SECRET: string;
-}
-
-async function sendFcmNotification(
-  accessToken: string,
-  projectId: string,
-  token: string,
-  title: string,
-  body: string,
-): Promise<boolean> {
-  const res = await fetch(
-    `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        message: {
-          token,
-          notification: { title, body },
-          webpush: { fcm_options: { link: "/" } },
-        },
-      }),
-    },
-  );
-  return res.ok;
 }
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -69,14 +46,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   let notificationsSent = 0;
   let usersChecked = 0;
+  let deliveryFailures = 0;
+  let tokensRemoved = 0;
 
   for (const user of users) {
     if (!user.favoriteCities || user.favoriteCities.length === 0) continue;
     usersChecked++;
 
     const seen = new Set(user.seenAlertIds || []);
-    const newSeen = new Set(seen);
-    let hasNew = false;
+    let changed = false;
+    // Tokens ainda vivos deste usuário; os que o FCM disser que não
+    // existem mais saem da lista (e do banco, no fim).
+    let liveTokens = [...user.fcmTokens];
+    const deadTokens = new Set<string>();
 
     for (const city of user.favoriteCities) {
       const alerts = await fetchInmetAlertsForCoords(city.lat, city.lon);
@@ -84,26 +66,47 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const alertKey = `${city.id}:${alert.id}`;
         if (seen.has(alertKey)) continue;
 
-        hasNew = true;
-        newSeen.add(alertKey);
-
         const title = `Alerta do INMET: ${alert.event}`;
         const body = `${city.name}, ${city.state} — ${alert.description.slice(0, 120)}`;
 
-        for (const token of user.fcmTokens) {
-          const ok = await sendFcmNotification(accessToken, projectId, token, title, body);
-          if (ok) notificationsSent++;
+        let delivered = false;
+        let transientFailure = false;
+        for (const token of liveTokens) {
+          const result = await sendFcm(accessToken, projectId, token, title, body);
+          if (result === "ok") {
+            delivered = true;
+            notificationsSent++;
+          } else if (result === "invalid") {
+            deadTokens.add(token);
+          } else {
+            transientFailure = true;
+          }
+        }
+        liveTokens = liveTokens.filter((t) => !deadTokens.has(t));
+
+        // Só marca como "já avisado" se o push saiu para algum aparelho,
+        // ou se não sobrou aparelho válido para receber. Falha passageira
+        // (rede, permissão, limite) deixa o alerta para a próxima rodada.
+        if (delivered || !transientFailure) {
+          seen.add(alertKey);
+          changed = true;
+        } else {
+          deliveryFailures++;
         }
       }
     }
 
-    if (hasNew) {
-      await updateSeenAlertIds(accessToken, projectId, user.uid, Array.from(newSeen));
+    if (deadTokens.size > 0) {
+      const removed = await removeFcmTokens(accessToken, projectId, user.uid, [...deadTokens]);
+      if (removed) tokensRemoved += deadTokens.size;
+    }
+    if (changed) {
+      await updateSeenAlertIds(accessToken, projectId, user.uid, Array.from(seen));
     }
   }
 
   return new Response(
-    JSON.stringify({ ok: true, usersChecked, notificationsSent }),
+    JSON.stringify({ ok: true, usersChecked, notificationsSent, deliveryFailures, tokensRemoved }),
     { headers: { "Content-Type": "application/json" } },
   );
 };

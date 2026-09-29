@@ -6,34 +6,13 @@
 // acontece nos bastidores — a resposta final não expõe qual fonte gerou
 // cada campo, mas cada valor vem de uma chamada real, nunca fabricado.
 
-import { resolveIbgeCode } from "../_shared/ibgeMunicipios";
-import { fetchInmetForecast } from "../_shared/inmetForecast";
+import { locate } from "../_shared/location";
+import { fetchInmetForecast, type InmetDaySummary } from "../_shared/inmetForecast";
 import { getGoogleAccessToken, getProjectId } from "../_shared/googleAuth";
 import { recordSourceStatus } from "../_shared/systemStatus";
 
 interface Env {
   FIREBASE_SERVICE_ACCOUNT_JSON?: string;
-}
-
-const NOMINATIM_USER_AGENT = "ClimaAgora/2.0 (contato via app; uso nao comercial)";
-
-async function reverseGeocode(lat: number, lon: number) {
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=pt-BR&zoom=10`;
-    const res = await fetch(url, {
-      headers: { "User-Agent": NOMINATIM_USER_AGENT },
-    });
-    if (!res.ok) return null;
-    const data: any = await res.json();
-    const addr = data?.address || {};
-    const city =
-      addr.city || addr.town || addr.village || addr.municipality || addr.county || "";
-    const state = addr.state || "";
-    const country = addr.country || "Brasil";
-    return { city, state, country };
-  } catch {
-    return null;
-  }
 }
 
 async function fetchAirQuality(lat: number, lon: number) {
@@ -66,25 +45,51 @@ async function fetchAirQuality(lat: number, lon: number) {
 // isso. Se a Service Account não estiver configurada neste ambiente,
 // simplesmente não monitora (nunca quebra a rota principal por causa
 // disso).
+async function recordStatus(
+  env: Env,
+  source: "inmet" | "open-meteo",
+  isUp: boolean,
+): Promise<void> {
+  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) return;
+  try {
+    const projectId = getProjectId(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+    const accessToken = await getGoogleAccessToken(env.FIREBASE_SERVICE_ACCOUNT_JSON, [
+      "https://www.googleapis.com/auth/datastore",
+      "https://www.googleapis.com/auth/firebase.messaging",
+    ]);
+    await recordSourceStatus(accessToken, projectId, source, isUp);
+  } catch {
+    // Monitoramento nunca deve gerar erro visível nem afetar nada.
+  }
+}
+
 function recordStatusInBackground(
   context: { env: Env; waitUntil: (p: Promise<any>) => void },
   source: "inmet" | "open-meteo",
   isUp: boolean,
 ) {
   if (!context.env.FIREBASE_SERVICE_ACCOUNT_JSON) return;
-  const task = (async () => {
-    try {
-      const projectId = getProjectId(context.env.FIREBASE_SERVICE_ACCOUNT_JSON!);
-      const accessToken = await getGoogleAccessToken(context.env.FIREBASE_SERVICE_ACCOUNT_JSON!, [
-        "https://www.googleapis.com/auth/datastore",
-        "https://www.googleapis.com/auth/firebase.messaging",
-      ]);
-      await recordSourceStatus(accessToken, projectId, source, isUp);
-    } catch {
-      // Monitoramento nunca deve gerar erro visível nem afetar nada.
-    }
-  })();
-  context.waitUntil(task);
+  context.waitUntil(recordStatus(context.env, source, isUp));
+}
+
+// Segunda tentativa, 2 s depois, fora do caminho da resposta: só registra
+// "fora do ar" se o INMET falhar de novo; se responder, registra "no ar".
+function confirmInmetStatusInBackground(
+  context: { env: Env; waitUntil: (p: Promise<any>) => void },
+  ibgeCode: string,
+) {
+  context.waitUntil(
+    (async () => {
+      await new Promise((r) => setTimeout(r, 2000));
+      let up = true;
+      try {
+        await fetchInmetForecast(ibgeCode);
+      } catch {
+        up = false;
+      }
+      await recordStatus(context.env, "inmet", up);
+    })(),
+  );
 }
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -112,6 +117,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset` +
     `&timezone=auto&forecast_days=${forecastDays}`;
 
+  // Localização (com o código IBGE) e qualidade do ar começam JUNTO com a
+  // previsão — nenhuma depende da outra, e nenhuma bloqueia a resposta se
+  // falhar (as duas devolvem null em caso de erro).
+  const locationPromise = locate(lat, lon);
+  const airQualityPromise = fetchAirQuality(lat, lon);
+
   let forecast: any;
   try {
     const res = await fetch(forecastUrl);
@@ -134,12 +145,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   }
 
-  // Localização e qualidade do ar são buscadas em paralelo — nenhuma das
-  // duas é crítica o suficiente para bloquear a resposta se falhar.
-  const [location, airQuality] = await Promise.all([
-    reverseGeocode(lat, lon),
-    fetchAirQuality(lat, lon),
-  ]);
+  const [location, airQuality] = await Promise.all([locationPromise, airQualityPromise]);
 
   // UV atual: Open-Meteo não expõe uv_index no bloco "current" de forma
   // consistente entre versões da API, então derivamos o valor real da
@@ -191,33 +197,31 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     source: "open-meteo" as "inmet" | "open-meteo",
   }));
 
-  // INMET como fonte primária de máx/mín diário: resolve o código IBGE
-  // do município (via API oficial do IBGE) e busca a previsão real do
-  // INMET para sobrescrever os valores do Open-Meteo nas datas em que o
-  // INMET tiver cobertura. Se qualquer etapa falhar (cidade não
-  // resolvida, INMET sem dado para o município, erro de rede), os
-  // valores do Open-Meteo já calculados acima permanecem intactos — a
-  // resposta nunca fica pior por causa dessa tentativa extra.
-  if (location?.city && location?.state) {
+  // INMET como fonte primária de máx/mín diário. O código IBGE do
+  // município vem de locate() (OpenStreetMap, com plano B na API do IBGE).
+  // Se o INMET falhar, os valores do Open-Meteo já calculados acima ficam
+  // — a resposta nunca piora por causa dessa tentativa extra.
+  if (location?.ibgeCode) {
+    let inmetDays: InmetDaySummary[] | null = null;
     try {
-      const ibgeCode = await resolveIbgeCode(location.city, location.state);
-      if (ibgeCode) {
-        const inmetDays = await fetchInmetForecast(ibgeCode);
-        recordStatusInBackground(context, "inmet", true);
-        const inmetByDate = new Map(inmetDays.map((d) => [d.date, d]));
-        for (const day of daily) {
-          const inmetDay = inmetByDate.get(day.date);
-          if (inmetDay) {
-            day.tempMax = inmetDay.tempMax;
-            day.tempMin = inmetDay.tempMin;
-            day.source = "inmet";
-          }
+      inmetDays = await fetchInmetForecast(location.ibgeCode);
+      recordStatusInBackground(context, "inmet", true);
+    } catch {
+      // Uma falha isolada (lentidão momentânea) não pode virar alarme de
+      // "INMET fora do ar" para o admin: confirma com uma segunda
+      // tentativa em segundo plano, depois da resposta ao usuário.
+      confirmInmetStatusInBackground(context, location.ibgeCode);
+    }
+    if (inmetDays) {
+      const inmetByDate = new Map(inmetDays.map((d) => [d.date, d]));
+      for (const day of daily) {
+        const inmetDay = inmetByDate.get(day.date);
+        if (inmetDay) {
+          day.tempMax = inmetDay.tempMax;
+          day.tempMin = inmetDay.tempMin;
+          day.source = "inmet";
         }
       }
-    } catch {
-      // Falha silenciosa para o usuário — Open-Meteo já preencheu tudo,
-      // nada quebra na resposta. Mas o admin é avisado em segundo plano.
-      recordStatusInBackground(context, "inmet", false);
     }
   }
 

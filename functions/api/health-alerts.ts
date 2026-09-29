@@ -9,12 +9,10 @@
 // no sistema — cidades pequenas podem não aparecer. Nesses casos,
 // retornamos honestamente vazio, nunca um nível de alerta inventado.
 
-import { resolveIbgeCode } from "../_shared/ibgeMunicipios";
-import { stateNameToUf } from "../_shared/brazilStates";
+import { locate } from "../_shared/location";
 
 interface Env {}
 
-const NOMINATIM_USER_AGENT = "ClimaAgora/2.0 (contato via app; uso nao comercial)";
 const DISEASES = ["dengue", "zika", "chikungunya"] as const;
 
 const LEVEL_LABELS: Record<number, string> = {
@@ -32,21 +30,6 @@ interface DiseaseAlert {
   casesEstimated: number;
   incidencePer100k: number;
   epidemiologicalWeek: string;
-}
-
-async function reverseGeocode(lat: number, lon: number) {
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=pt-BR&zoom=10`;
-    const res = await fetch(url, { headers: { "User-Agent": NOMINATIM_USER_AGENT } });
-    if (!res.ok) return null;
-    const data: any = await res.json();
-    const addr = data?.address || {};
-    const city =
-      addr.city || addr.town || addr.village || addr.municipality || addr.county || "";
-    return { city, state: addr.state || "" };
-  } catch {
-    return null;
-  }
 }
 
 async function fetchDiseaseData(
@@ -93,16 +76,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  const location = await reverseGeocode(lat, lon);
-  const uf = stateNameToUf(location?.state);
-  if (!location?.city || !uf) {
-    return new Response(JSON.stringify({ available: false, alerts: [] }), {
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  const geocode = await resolveIbgeCode(location.city, uf);
-  if (!geocode) {
+  const location = await locate(lat, lon);
+  const uf = location?.uf;
+  const geocode = location?.ibgeCode;
+  if (!location || !uf || !geocode) {
     return new Response(JSON.stringify({ available: false, alerts: [] }), {
       headers: { "Content-Type": "application/json" },
     });

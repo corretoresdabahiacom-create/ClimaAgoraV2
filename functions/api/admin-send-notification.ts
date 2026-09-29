@@ -7,6 +7,7 @@
 // disparada sob demanda, para qualquer mensagem que o admin queira mandar.
 
 import { getGoogleAccessToken, getProjectId } from "../_shared/googleAuth";
+import { removeFcmTokens, sendFcm } from "../_shared/fcm";
 
 interface Env {
   FIREBASE_SERVICE_ACCOUNT_JSON: string;
@@ -44,23 +45,6 @@ async function getUserRoleAndTokens(
   } catch {
     return { role: null, tokens: [] };
   }
-}
-
-async function sendFcmNotification(
-  accessToken: string,
-  projectId: string,
-  token: string,
-  title: string,
-  body: string,
-): Promise<boolean> {
-  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message: { token, notification: { title, body }, webpush: { fcm_options: { link: "/" } } },
-    }),
-  });
-  return res.ok;
 }
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -113,21 +97,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
 
   let sent = 0;
+  let failed = 0;
+  let tokensRemoved = 0;
   let usersWithoutToken = 0;
   for (const uid of targetUids) {
+    if (typeof uid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) continue;
     const { tokens } = await getUserRoleAndTokens(accessToken, projectId, uid);
     if (tokens.length === 0) {
       usersWithoutToken++;
       continue;
     }
+    const dead: string[] = [];
     for (const token of tokens) {
-      const ok = await sendFcmNotification(accessToken, projectId, token, title, body);
-      if (ok) sent++;
+      const result = await sendFcm(accessToken, projectId, token, String(title), String(body));
+      if (result === "ok") sent++;
+      else if (result === "invalid") dead.push(token);
+      else failed++;
+    }
+    if (dead.length > 0 && (await removeFcmTokens(accessToken, projectId, uid, dead))) {
+      tokensRemoved += dead.length;
     }
   }
 
   return new Response(
-    JSON.stringify({ ok: true, sent, usersWithoutToken, totalTargeted: targetUids.length }),
+    JSON.stringify({ ok: true, sent, failed, tokensRemoved, usersWithoutToken, totalTargeted: targetUids.length }),
     { headers: { "Content-Type": "application/json" } },
   );
 };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "./hooks/useAuth";
 import { useHeartbeat } from "./hooks/useHeartbeat";
@@ -8,12 +8,31 @@ import { HomeScreen } from "./components/HomeScreen";
 import { AdminScreen } from "./components/AdminScreen";
 import { SuspendedScreen } from "./components/SuspendedScreen";
 import { TERMS_VERSION } from "./types";
+import { startForegroundPush } from "./lib/foregroundPush";
 
 export default function App() {
   const { firebaseUser, appUser, loading } = useAuth();
   const [view, setView] = useState<"home" | "admin">("home");
 
   useHeartbeat(appUser?.termsAcceptedAt ? appUser.uid : null);
+
+  // Push com o app aberto: ligado em qualquer tela (início, admin...).
+  const signedInUid = appUser && !appUser.suspended ? appUser.uid : null;
+  useEffect(() => {
+    if (!signedInUid) return;
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    startForegroundPush()
+      .then((unsub) => {
+        if (cancelled) unsub();
+        else stop = unsub;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [signedInUid]);
 
   if (loading) {
     return (
