@@ -170,3 +170,42 @@ body {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Leaflet (card "Radar de chuva") no tema do app — os controles       */
+/* padrão do Leaflet são brancos e destoavam do card escuro.           */
+/* ------------------------------------------------------------------ */
+.leaflet-container {
+  background: #26282c;
+  font-family: var(--font-sans);
+}
+.leaflet-bar {
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  width: 30px !important;
+  height: 30px !important;
+  line-height: 30px !important;
+  background: rgba(28, 26, 23, 0.88) !important;
+  color: var(--text-primary) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+.leaflet-bar a:hover {
+  background: #2a2724 !important;
+}
+.leaflet-bar a.leaflet-disabled {
+  color: var(--text-faint) !important;
+}
+.leaflet-control-attribution {
+  background: rgba(28, 26, 23, 0.7) !important;
+  color: var(--text-secondary) !important;
+  font-size: 9px !important;
+  border-top-left-radius: 6px;
+}
+.leaflet-control-attribution a {
+  color: var(--text-secondary) !important;
+}

@@ -1,7 +1,8 @@
-import { Search, RefreshCw, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Search, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { WeatherData } from "../types";
 import { getWeatherCodeInfo } from "../lib/weatherCodes";
+import { TemperatureTrend } from "./TemperatureTrend";
 
 interface Props {
   weather: WeatherData;
@@ -19,97 +20,12 @@ function timeAgo(iso: string): string {
   return h === 1 ? "há 1 hora" : `há ${h} horas`;
 }
 
-// Extrai só a hora (ex: "18") de um horário ISO do Open-Meteo
-// ("2026-09-07T18:00"), sem passar por Date/fuso-horário — evita
-// ambiguidade de timezone, mesma abordagem usada na Previsão Horária.
-function hourLabel(iso: string): string {
-  const hh = iso.split("T")[1]?.slice(0, 2) ?? "";
-  return `${Number(hh)}h`;
-}
-
-interface SparklinePoint {
-  x: number;
-  y: number;
-  value: number;
-  index: number;
-}
-
-interface SparklineData {
-  pointsStr: string;
-  areaStr: string;
-  minPoint: SparklinePoint;
-  maxPoint: SparklinePoint;
-}
-
-// Constrói a linha de tendência real a partir das próximas horas de
-// temperatura já disponíveis (mesmo dado da Previsão Horária) — nunca
-// um desenho decorativo aleatório. Retorna também onde ficam o ponto
-// mais alto e mais baixo (com índice, pra buscar o horário real
-// correspondente), para exibir a temperatura exata ali (dado real, sem
-// poluir o card com um número por hora).
-function buildSparklineData(temps: number[], width: number, height: number): SparklineData | null {
-  if (temps.length < 2) return null;
-  const min = Math.min(...temps);
-  const max = Math.max(...temps);
-  const span = Math.max(max - min, 1);
-  const stepX = width / (temps.length - 1);
-
-  const points: SparklinePoint[] = temps.map((t, i) => ({
-    x: i * stepX,
-    y: height - ((t - min) / span) * height,
-    value: t,
-    index: i,
-  }));
-
-  const pointsStr = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  const areaStr = `0,${height} ${pointsStr} ${width},${height}`;
-
-  const minIdx = temps.indexOf(min);
-  const maxIdx = temps.indexOf(max);
-
-  return { pointsStr, areaStr, minPoint: points[minIdx], maxPoint: points[maxIdx] };
-}
-
-interface TrendSummary {
-  label: string;
-  Icon: typeof TrendingUp;
-  deltaLabel: string;
-}
-
-// Frase em linguagem simples sobre o que vai acontecer, a partir dos
-// mesmos dados reais do gráfico — para quem não quer/consegue ler um
-// mini-gráfico, mas entende "vai esquentar 4° até as 15h".
-function buildTrendSummary(nextHours: { time: string; temp: number }[]): TrendSummary | null {
-  if (nextHours.length < 2) return null;
-  const first = nextHours[0].temp;
-  const last = nextHours[nextHours.length - 1].temp;
-  const delta = Math.round(last - first);
-  const endLabel = hourLabel(nextHours[nextHours.length - 1].time);
-
-  if (delta === 0) {
-    return { label: `Estável até ${endLabel}`, Icon: Minus, deltaLabel: "±0°" };
-  }
-  if (delta > 0) {
-    return { label: `Vai esquentar até ${endLabel}`, Icon: TrendingUp, deltaLabel: `+${delta}°` };
-  }
-  return { label: `Vai esfriar até ${endLabel}`, Icon: TrendingDown, deltaLabel: `${delta}°` };
-}
-
 export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const info = getWeatherCodeInfo(weather.weatherCode);
   const todaySource = weather.daily[0]?.source;
   const sourceLabel = todaySource === "inmet" ? "INMET + Open-Meteo" : "Open-Meteo";
-
-  // 24h em vez de 12h — mostra um trecho maior da tendência real do dia.
-  const CHART_W = 300;
-  const CHART_H = 46;
-  const nextHours = weather.hourly.slice(0, 24);
-  const temps = nextHours.map((h) => h.temp);
-  const sparkline = buildSparklineData(temps, CHART_W, CHART_H);
-  const lastHour = nextHours[nextHours.length - 1];
-  const trendSummary = buildTrendSummary(nextHours);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -171,108 +87,7 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
           </div>
         </div>
 
-        {sparkline && (
-          <div className="mt-4">
-            <div className="flex justify-between text-[10px] text-[var(--text-faint)] font-medium uppercase tracking-wide mb-1">
-              <span>Tendência de agora</span>
-              <span>Próximas {nextHours.length}h</span>
-            </div>
-
-            {trendSummary && (
-              <div className="flex items-center gap-1.5 mb-2">
-                <trendSummary.Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    trendSummary.deltaLabel.startsWith("+")
-                      ? "text-[var(--clay)]"
-                      : trendSummary.deltaLabel.startsWith("-")
-                        ? "text-sky-300"
-                        : "text-[var(--text-faint)]"
-                  }`}
-                />
-                <span className="text-[13px] font-semibold">{trendSummary.label}</span>
-                <span className="text-[13px] text-[var(--text-secondary)]">
-                  ({trendSummary.deltaLabel})
-                </span>
-              </div>
-            )}
-
-            <svg
-              viewBox={`0 0 ${CHART_W} ${CHART_H + 24}`}
-              preserveAspectRatio="none"
-              className="w-full block"
-              style={{ height: CHART_H + 24 }}
-            >
-              <defs>
-                <linearGradient id="sparkline-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--clay)" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="var(--clay)" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-
-              {/* Preenchimento sutil sob a curva */}
-              <polygon points={sparkline.areaStr} fill="url(#sparkline-fill)" stroke="none" />
-
-              {/* A linha de tendência em si */}
-              <polyline
-                points={sparkline.pointsStr}
-                fill="none"
-                stroke="var(--clay)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              {/* Ponto, valor e horário mais alto — tudo dado real */}
-              <circle cx={sparkline.maxPoint.x} cy={sparkline.maxPoint.y} r="2.5" fill="var(--clay)" />
-              <text
-                x={Math.min(Math.max(sparkline.maxPoint.x, 16), CHART_W - 16)}
-                y={sparkline.maxPoint.y > 20 ? sparkline.maxPoint.y - 15 : sparkline.maxPoint.y + 13}
-                textAnchor="middle"
-                fontSize="9"
-                fontWeight="600"
-                fill="var(--text-primary)"
-              >
-                {Math.round(sparkline.maxPoint.value)}°
-              </text>
-              <text
-                x={Math.min(Math.max(sparkline.maxPoint.x, 16), CHART_W - 16)}
-                y={sparkline.maxPoint.y > 20 ? sparkline.maxPoint.y - 6 : sparkline.maxPoint.y + 22}
-                textAnchor="middle"
-                fontSize="7"
-                fill="var(--text-faint)"
-              >
-                {nextHours[sparkline.maxPoint.index] && hourLabel(nextHours[sparkline.maxPoint.index].time)}
-              </text>
-
-              {/* Ponto, valor e horário mais baixo */}
-              <circle cx={sparkline.minPoint.x} cy={sparkline.minPoint.y} r="2.5" fill="var(--text-faint)" />
-              <text
-                x={Math.min(Math.max(sparkline.minPoint.x, 16), CHART_W - 16)}
-                y={sparkline.minPoint.y < CHART_H - 6 ? sparkline.minPoint.y + 15 : sparkline.minPoint.y - 15}
-                textAnchor="middle"
-                fontSize="9"
-                fontWeight="600"
-                fill="var(--text-faint)"
-              >
-                {Math.round(sparkline.minPoint.value)}°
-              </text>
-              <text
-                x={Math.min(Math.max(sparkline.minPoint.x, 16), CHART_W - 16)}
-                y={sparkline.minPoint.y < CHART_H - 6 ? sparkline.minPoint.y + 24 : sparkline.minPoint.y - 6}
-                textAnchor="middle"
-                fontSize="7"
-                fill="var(--text-faint)"
-              >
-                {nextHours[sparkline.minPoint.index] && hourLabel(nextHours[sparkline.minPoint.index].time)}
-              </text>
-            </svg>
-
-            <div className="flex justify-between text-[9.5px] text-[var(--text-faint)] mt-0.5">
-              <span>Agora</span>
-              {lastHour && <span>{hourLabel(lastHour.time)}</span>}
-            </div>
-          </div>
-        )}
+        <TemperatureTrend hourly={weather.hourly} />
 
         <div className="flex items-center gap-1 text-[10.5px] text-[var(--text-faint)] mt-3">
           <RefreshCw className="w-3 h-3" />

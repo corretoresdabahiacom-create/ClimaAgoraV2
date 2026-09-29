@@ -2,19 +2,25 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { CloudRain, Loader2, Pause, Play } from "lucide-react";
+import { InfoButton } from "./InfoButton";
 
-// Mapa de chuva real, abaixo do card "Tendência de Agora".
+// Mapa de chuva real.
 //
 // Fonte: RainViewer (api.rainviewer.com) — mosaico público, gratuito e
 // sem chave, que combina radares meteorológicos reais de várias redes
-// (incluindo cobertura no Brasil). Não é a mesma coisa que a rede de
-// ESTAÇÕES do INMET (pontos fixos com pluviômetro) nem o visualizador
-// oficial do INMET (satélite/radar próprio) — é um radar de precipitação
-// real, mas de uma fonte agregadora terceira. Deixamos isso explícito no
-// rodapé do card, nunca apresentando como "dado oficial do INMET".
+// (incluindo cobertura no Brasil). Não é a rede de ESTAÇÕES do INMET nem
+// o visualizador oficial do INMET — é radar de precipitação real de uma
+// fonte agregadora, e o card diz isso (no "i"), nunca "dado do INMET".
 //
 // Se a API não responder, o card mostra "indisponível" — nunca desenha
-// um radar falso ou usa a última posição do mouse como se fosse chuva.
+// um radar falso.
+//
+// Correção de layout: o Leaflet mede o tamanho do contêiner no momento
+// em que o mapa é criado. Antes o contêiner nascia com display:none
+// (enquanto carregava), o Leaflet media 0×0 e só desenhava um pedaço do
+// mapa no canto. Agora o contêiner está sempre visível (o "carregando"
+// fica por cima) e um ResizeObserver avisa o Leaflet a cada mudança de
+// tamanho (rotação do celular, janela redimensionada no desktop).
 
 interface RainViewerFrame {
   time: number;
@@ -36,21 +42,25 @@ async function fetchRainViewerFrames(): Promise<{ host: string; frames: RainView
   }
 }
 
+function fmtTime(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
 export function RainRadarMapCard({ lat, lon }: { lat: number; lon: number }) {
   const mapElRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const radarLayerRef = useRef<L.TileLayer | null>(null);
-  const markerRef = useRef<L.Marker | null>(null);
-  const playTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const markerRef = useRef<L.CircleMarker | null>(null);
 
   const [host, setHost] = useState("");
   const [frames, setFrames] = useState<RainViewerFrame[] | null>(null);
   const [frameIndex, setFrameIndex] = useState(0);
+  const [pastCount, setPastCount] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
-  // Busca os horários reais de radar disponíveis (uma vez).
+  // Horários reais de radar disponíveis (uma vez).
   useEffect(() => {
     let cancelled = false;
     fetchRainViewerFrames().then((data) => {
@@ -60,9 +70,13 @@ export function RainRadarMapCard({ lat, lon }: { lat: number; lon: number }) {
         setLoading(false);
         return;
       }
+      const now = Date.now() / 1000;
+      const past = data.frames.filter((f) => f.time <= now).length;
       setHost(data.host);
       setFrames(data.frames);
-      setFrameIndex(data.frames.length - 1);
+      setPastCount(past);
+      // Abre no quadro observado mais recente (não numa previsão).
+      setFrameIndex(Math.max(0, past - 1));
       setLoading(false);
     });
     return () => {
@@ -70,25 +84,44 @@ export function RainRadarMapCard({ lat, lon }: { lat: number; lon: number }) {
     };
   }, []);
 
-  // Cria o mapa uma única vez.
+  // Cria o mapa uma única vez, com o contêiner já visível.
   useEffect(() => {
-    if (!mapElRef.current || mapRef.current) return;
-    const map = L.map(mapElRef.current, {
+    const el = mapElRef.current;
+    if (!el || mapRef.current) return;
+
+    const isTouch = L.Browser.mobile;
+    const map = L.map(el, {
       center: [lat, lon],
       zoom: 7,
+      minZoom: 4,
+      maxZoom: 10,
       zoomControl: true,
       attributionControl: true,
       scrollWheelZoom: false,
+      // No celular, arrastar com um dedo rola a página em vez de prender
+      // o dedo no mapa; o zoom de pinça e os botões +/− continuam.
+      dragging: !isTouch,
     });
+    map.attributionControl.setPrefix(false);
     L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
       subdomains: "abcd",
       maxZoom: 19,
-      attribution: "© OpenStreetMap, © CARTO, radar © RainViewer",
+      attribution: "© OpenStreetMap © CARTO · radar © RainViewer",
     }).addTo(map);
-    markerRef.current = L.marker([lat, lon]).addTo(map);
+    markerRef.current = L.circleMarker([lat, lon], {
+      radius: 6,
+      color: "#ffffff",
+      weight: 2,
+      fillColor: "#c17a5a",
+      fillOpacity: 1,
+    }).addTo(map);
     mapRef.current = map;
 
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(el);
+
     return () => {
+      ro.disconnect();
       map.remove();
       mapRef.current = null;
       radarLayerRef.current = null;
@@ -104,15 +137,18 @@ export function RainRadarMapCard({ lat, lon }: { lat: number; lon: number }) {
     markerRef.current?.setLatLng([lat, lon]);
   }, [lat, lon]);
 
-  // Troca a camada de radar quando o quadro (horário) selecionado muda.
+  // Troca a camada de radar quando o horário selecionado muda.
   useEffect(() => {
     const map = mapRef.current;
     const frame = frames?.[frameIndex];
     if (!map || !frame || !host) return;
 
     const layer = L.tileLayer(`${host}${frame.path}/256/{z}/{x}/{y}/4/1_1.png`, {
-      opacity: 0.65,
+      opacity: 0.7,
       maxZoom: 19,
+      // Acima do zoom 7 o RainViewer não tem blocos próprios: amplia o
+      // do zoom 7 em vez de pedir um bloco que não existe.
+      maxNativeZoom: 7,
       zIndex: 10,
     });
     layer.addTo(map);
@@ -120,85 +156,96 @@ export function RainRadarMapCard({ lat, lon }: { lat: number; lon: number }) {
     const previous = radarLayerRef.current;
     radarLayerRef.current = layer;
     if (previous) {
-      // Remove a camada anterior só depois da nova carregar, pra não
-      // piscar um mapa sem radar por um instante.
+      // Tira a camada anterior só depois da nova carregar (sem piscar).
       layer.once("load", () => map.removeLayer(previous));
     }
   }, [frames, frameIndex, host]);
 
-  // Reprodução automática das últimas horas de radar.
+  // Reprodução automática dos últimos quadros.
   useEffect(() => {
     if (!playing || !frames || frames.length < 2) return;
-    playTimerRef.current = setInterval(() => {
-      setFrameIndex((i) => (i + 1) % frames.length);
-    }, 700);
-    return () => {
-      if (playTimerRef.current) clearInterval(playTimerRef.current);
-    };
+    const id = setInterval(() => setFrameIndex((i) => (i + 1) % frames.length), 700);
+    return () => clearInterval(id);
   }, [playing, frames]);
 
   const frame = frames?.[frameIndex];
+  const isForecast = frame != null && frameIndex >= pastCount;
 
   return (
     <div className="px-5 mt-5">
       <div className="glass rounded-3xl p-4">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-1.5">
-            <CloudRain className="w-4 h-4 text-white/60" />
-            <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide">Radar de Chuva</p>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <CloudRain className="w-4 h-4 text-white/60 shrink-0" />
+            <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide truncate">
+              Radar de chuva
+            </p>
+            <InfoButton title="Radar de chuva">
+              <p>
+                Imagem real de radar meteorológico mostrando onde está chovendo agora e nas
+                últimas ~2 horas. Azul = chuva fraca, amarelo/vermelho = chuva forte.
+              </p>
+              <p>
+                Fonte: RainViewer, mosaico público de radares — não é a rede de estações do
+                INMET. Os últimos quadros marcados como "previsão" são uma projeção de curtíssimo
+                prazo do próprio RainViewer.
+              </p>
+            </InfoButton>
           </div>
           {frame && (
-            <span className="text-[10px] text-white/45">
-              {new Date(frame.time * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+            <span
+              className={`text-[10.5px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
+                isForecast ? "bg-amber-400/15 text-amber-300" : "bg-white/8 text-white/60"
+              }`}
+            >
+              {isForecast ? `Previsão ${fmtTime(frame.time)}` : fmtTime(frame.time)}
             </span>
           )}
         </div>
 
-        {loading && (
-          <div className="h-48 flex items-center justify-center text-white/50 gap-2 text-xs">
-            <Loader2 className="w-4 h-4 animate-spin" /> Carregando radar real...
-          </div>
-        )}
-
-        {error && !loading && (
-          <p className="text-xs text-white/50 py-8 text-center">
-            Radar indisponível no momento — não foi possível carregar dados reais do RainViewer.
-          </p>
-        )}
-
-        <div
-          ref={mapElRef}
-          className="w-full h-48 rounded-2xl overflow-hidden"
-          style={{ display: loading || error ? "none" : "block" }}
-        />
+        <div className="relative w-full h-64 sm:h-80 md:h-96 rounded-2xl overflow-hidden bg-[#26282c]">
+          <div ref={mapElRef} className="absolute inset-0 z-0" />
+          {loading && (
+            <div className="absolute inset-0 z-[500] flex items-center justify-center gap-2 text-xs text-white/60 bg-black/30">
+              <Loader2 className="w-4 h-4 animate-spin" /> Carregando radar…
+            </div>
+          )}
+          {error && !loading && (
+            <div className="absolute inset-0 z-[500] flex items-center justify-center px-6 text-center text-xs text-white/70 bg-black/50">
+              Radar indisponível no momento — não foi possível carregar os dados reais.
+            </div>
+          )}
+        </div>
 
         {!loading && !error && frames && frames.length > 1 && (
-          <div className="flex items-center gap-2 mt-2">
+          <div className="flex items-center gap-3 mt-3">
             <button
               onClick={() => setPlaying((p) => !p)}
-              className="glass rounded-full p-1.5 shrink-0"
-              aria-label={playing ? "Pausar" : "Reproduzir"}
+              className="w-9 h-9 rounded-full bg-white/8 hover:bg-white/15 flex items-center justify-center shrink-0"
+              aria-label={playing ? "Pausar animação do radar" : "Reproduzir animação do radar"}
             >
-              {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
             </button>
-            <input
-              type="range"
-              min={0}
-              max={frames.length - 1}
-              value={frameIndex}
-              onChange={(e) => {
-                setPlaying(false);
-                setFrameIndex(Number(e.target.value));
-              }}
-              className="flex-1 accent-sky-400"
-            />
+            <div className="flex-1 min-w-0">
+              <input
+                type="range"
+                min={0}
+                max={frames.length - 1}
+                value={frameIndex}
+                onChange={(e) => {
+                  setPlaying(false);
+                  setFrameIndex(Number(e.target.value));
+                }}
+                className="w-full accent-[var(--clay)]"
+                aria-label="Horário do radar"
+              />
+              <div className="flex justify-between text-[10px] text-white/45 -mt-0.5">
+                <span>{fmtTime(frames[0].time)}</span>
+                <span>{fmtTime(frames[frames.length - 1].time)}</span>
+              </div>
+            </div>
           </div>
         )}
-
-        <p className="text-[10px] text-white/40 mt-2">
-          Radar meteorológico real (RainViewer, mosaico de radares) — não é a rede de estações do
-          INMET. Arraste para explorar o mapa.
-        </p>
       </div>
     </div>
   );

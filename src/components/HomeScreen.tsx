@@ -160,7 +160,6 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
       {weather && (
         <div className="relative animate-fade-in">
           <WeatherHero weather={weather} onSearch={searchCity} isAdmin={user.role === "admin"} />
-          <RainRadarMapCard lat={weather.lat} lon={weather.lon} />
           <WeatherDetailsGrid
             precipitation={weather.precipitation}
             visibility={weather.visibility}
@@ -169,6 +168,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
             feelsLike={weather.feelsLike}
           />
           <HourlyForecast hourly={weather.hourly} />
+          <RainRadarMapCard lat={weather.lat} lon={weather.lon} />
           <OnThisDayCard lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
           <AlertsPanel alerts={alerts} />
           <TriggeredAlertsBanner alerts={triggeredAlerts} />
