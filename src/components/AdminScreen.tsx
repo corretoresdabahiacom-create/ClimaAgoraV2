@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Send,
   Radio,
+  RefreshCw,
 } from "lucide-react";
 import {
   db,
@@ -23,6 +24,8 @@ import {
   setDoc,
   updateDoc,
   Timestamp,
+  where,
+  getCountFromServer,
 } from "../lib/firebase";
 import { ONLINE_THRESHOLD_MS } from "../hooks/useHeartbeat";
 import { UserListManager } from "./UserListManager";
@@ -139,34 +142,53 @@ function DashboardTab({
     Record<string, { isUp: boolean; lastChangeAt: string } | null>
   >({ inmet: null, "open-meteo": null });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [countsAt, setCountsAt] = useState<number | null>(null);
+  const [countsError, setCountsError] = useState<string | null>(null);
+
+  // Contagens feitas pelo próprio Firestore (count), sem baixar os
+  // documentos: cada contagem custa 1 leitura a cada 1.000 usuários.
+  // Antes o painel ouvia a coleção inteira em tempo real — cada pulsação
+  // de cada usuário online virava uma leitura nova.
+  async function loadCounts() {
+    setRefreshing(true);
+    setCountsError(null);
+    try {
+      const users = collection(db, "users");
+      const now = Date.now();
+      const since = (ms: number) => Timestamp.fromMillis(now - ms);
+      const DAY = 24 * 60 * 60 * 1000;
+      const [total, online, week, active30] = await Promise.all([
+        getCountFromServer(users),
+        getCountFromServer(query(users, where("lastActiveAt", ">=", since(ONLINE_THRESHOLD_MS)))),
+        getCountFromServer(query(users, where("lastActiveAt", ">=", since(7 * DAY)))),
+        getCountFromServer(query(users, where("lastActiveAt", ">=", since(30 * DAY)))),
+      ]);
+      const totalN = total.data().count;
+      setTotalUsers(totalN);
+      setOnlineNow(online.data().count);
+      setActiveWeek(week.data().count);
+      // "Inativos 30+ dias" = nunca pulsaram OU pulsaram há mais de 30 dias.
+      setInactive30(Math.max(0, totalN - active30.data().count));
+      setCountsAt(Date.now());
+    } catch {
+      setCountsError("Não foi possível atualizar os números agora.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "users"), (snap) => {
-      const now = Date.now();
-      const weekMs = 7 * 24 * 60 * 60 * 1000;
-      const inactive30Ms = 30 * 24 * 60 * 60 * 1000;
-      let online = 0;
-      let week = 0;
-      let inactive = 0;
-      snap.docs.forEach((d) => {
-        const data = d.data();
-        const lastActive: Timestamp | undefined = data.lastActiveAt;
-        if (lastActive) {
-          const ms = lastActive.toMillis();
-          if (now - ms < ONLINE_THRESHOLD_MS) online++;
-          if (now - ms < weekMs) week++;
-          if (now - ms >= inactive30Ms) inactive++;
-        } else {
-          inactive++;
-        }
-      });
-      setTotalUsers(snap.size);
-      setOnlineNow(online);
-      setActiveWeek(week);
-      setInactive30(inactive);
-      setLoading(false);
-    });
+    loadCounts();
+    // Atualiza sozinho a cada 2 min, só com o painel visível na tela.
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") loadCounts();
+    }, 120_000);
+    return () => clearInterval(timer);
+  }, []);
 
+  useEffect(() => {
     const unsubAds = onSnapshot(collection(db, "ads"), (snap) => {
       setTotalAds(snap.docs.filter((d) => d.data().active && !d.data().deletedAt).length);
     });
@@ -183,7 +205,6 @@ function DashboardTab({
     });
 
     return () => {
-      unsub();
       unsubAds();
       unsubStatus();
     };
@@ -199,9 +220,26 @@ function DashboardTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[11px] text-white/45 px-1">
-        Toque em um card para ver, filtrar e enviar mensagem para os usuários daquele grupo.
-      </p>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <p className="text-[11px] text-white/60">
+          Toque em um card para ver, filtrar e enviar mensagem para os usuários daquele grupo.
+          {countsAt &&
+            ` Números de ${new Date(countsAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`}
+        </p>
+        <button
+          onClick={loadCounts}
+          disabled={refreshing}
+          aria-label="Atualizar números"
+          className="glass rounded-full w-9 h-9 shrink-0 flex items-center justify-center disabled:opacity-50"
+        >
+          <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+        </button>
+      </div>
+      {countsError && (
+        <p role="alert" className="text-xs text-red-300 px-1">
+          {countsError}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <StatCard label="Online agora" value={onlineNow} live sub="toque para ver" onClick={() => onSelectSegment("online")} />
         <StatCard label="Ativos (7 dias)" value={activeWeek} sub="toque para ver" onClick={() => onSelectSegment("week")} />

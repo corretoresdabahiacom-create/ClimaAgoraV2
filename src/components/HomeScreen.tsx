@@ -61,13 +61,17 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
     skipLocationConsent,
   } = useWeather();
 
-  const { favorites, addFavorite, removeFavorite, maxFavorites } = useFavoriteCities(user.uid);
+  // Todos leem o MESMO documento do usuário (user.data), já carregado e
+  // mantido em tempo real pelo useAuth — nenhuma leitura extra do banco.
+  const { favorites, addFavorite, removeFavorite, maxFavorites } = useFavoriteCities(user.uid, user.data);
   const { prefs: alertPrefs, triggered: triggeredAlerts, savePreferences } = useAlertPreferences(
     weather ? user.uid : null,
     weather,
+    user.data,
   );
   const { status: pushStatus, disabledByUser: pushDisabledByUser, enable: enablePush, disable: disablePush } = usePushNotifications(
     user.uid,
+    user.data,
   );
 
   const codeInfo = weather ? getWeatherCodeInfo(weather.weatherCode) : null;
@@ -79,11 +83,12 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
   const [compareMetric, setCompareMetric] = useState<"uv" | "aqi" | null>(null);
   const toggleCompare = (m: "uv" | "aqi") => setCompareMetric((cur) => (cur === m ? null : m));
 
-  const streak = useStreak(weather ? user.uid : null);
+  const streak = useStreak(weather ? user.uid : null, user.data);
   const { justUnlocked, dismissJustUnlocked } = useAchievements(
     weather ? user.uid : null,
     weather,
     streak?.currentStreak ?? 0,
+    user.data,
   );
 
   return (

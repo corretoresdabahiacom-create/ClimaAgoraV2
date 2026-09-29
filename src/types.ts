@@ -101,6 +101,10 @@ export interface AppUser {
   termsAcceptedAt: string | null;
   termsVersion: string | null;
   suspended: boolean;
+  // O documento users/{uid} inteiro, lido UMA vez e mantido atualizado em
+  // tempo real pelo useAuth. Favoritos, alertas, sequência, conquistas e
+  // push leem daqui, em vez de cada um fazer a própria leitura no banco.
+  data: Record<string, any>;
 }
 
 export interface Broadcast {

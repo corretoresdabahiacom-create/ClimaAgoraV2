@@ -15,59 +15,99 @@ interface AuthState {
   firebaseUser: User | null;
   appUser: AppUser | null;
   loading: boolean;
+  error: string | null;
 }
 
-export function useAuth(): AuthState {
+// Login + documento users/{uid} em tempo real.
+//
+// Correções:
+// - O ouvinte do documento agora é cancelado ao sair ou trocar de conta.
+//   Antes o "unsubscribe" era devolvido de dentro do callback assíncrono
+//   (e ignorado): o ouvinte antigo ficava vivo e dava erro de permissão.
+// - Erro de leitura não deixa mais a tela girando para sempre: vira uma
+//   mensagem com opção de tentar de novo.
+// - O documento inteiro fica em appUser.data, e os outros hooks leem dele
+//   (antes eram 6 leituras do mesmo documento a cada abertura).
+export function useAuth(): AuthState & { retry: () => void } {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [appUser, setAppUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let unsubDoc: (() => void) | null = null;
+    let currentUid: string | null = null;
+
+    const stopDoc = () => {
+      unsubDoc?.();
+      unsubDoc = null;
+    };
+
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      stopDoc();
+      currentUid = user?.uid ?? null;
       setFirebaseUser(user);
+      setError(null);
       if (!user) {
         setAppUser(null);
         setLoading(false);
         return;
       }
+      setLoading(true);
 
       const userRef = doc(db, "users", user.uid);
-      const snap = await getDoc(userRef);
-
-      // Cria o documento do usuário na primeira vez que ele loga —
-      // sempre com role "user" por padrão. Promoção a admin é feita
-      // manualmente no Firestore (nunca automática, nunca por e-mail).
-      if (!snap.exists()) {
-        await setDoc(userRef, {
-          email: user.email,
-          role: "user",
-          termsAcceptedAt: null,
-          termsVersion: null,
-          createdAt: new Date().toISOString(),
-          suspended: false,
-        });
-      }
-
-      // Escuta em tempo real para refletir mudanças de role/termos
-      // (ex: um admin promovendo o usuário) sem precisar recarregar.
-      const unsubDoc = onSnapshot(userRef, (docSnap) => {
-        const data = docSnap.data();
-        setAppUser({
-          uid: user.uid,
-          email: user.email,
-          role: data?.role === "admin" ? "admin" : "user",
-          termsAcceptedAt: data?.termsAcceptedAt ?? null,
-          termsVersion: data?.termsVersion ?? null,
-          suspended: data?.suspended === true,
-        });
+      try {
+        const snap = await getDoc(userRef);
+        // Cria o documento na primeira vez que a pessoa entra — sempre com
+        // role "user". Promoção a admin é manual, no console do Firebase.
+        if (!snap.exists()) {
+          await setDoc(userRef, {
+            email: user.email,
+            role: "user",
+            termsAcceptedAt: null,
+            termsVersion: null,
+            createdAt: new Date().toISOString(),
+            suspended: false,
+          });
+        }
+      } catch {
+        if (currentUid !== user.uid) return; // trocou de conta no meio
+        setError("Não foi possível carregar sua conta. Verifique a internet e tente de novo.");
         setLoading(false);
-      });
+        return;
+      }
+      if (currentUid !== user.uid) return;
 
-      return () => unsubDoc();
+      // Escuta em tempo real: role, termos, suspensão e os dados do app.
+      unsubDoc = onSnapshot(
+        userRef,
+        (docSnap) => {
+          const data = docSnap.data() ?? {};
+          setAppUser({
+            uid: user.uid,
+            email: user.email,
+            role: data.role === "admin" ? "admin" : "user",
+            termsAcceptedAt: data.termsAcceptedAt ?? null,
+            termsVersion: data.termsVersion ?? null,
+            suspended: data.suspended === true,
+            data,
+          });
+          setError(null);
+          setLoading(false);
+        },
+        () => {
+          setError("Não foi possível carregar sua conta. Verifique a internet e tente de novo.");
+          setLoading(false);
+        },
+      );
     });
 
-    return () => unsubAuth();
-  }, []);
+    return () => {
+      stopDoc();
+      unsubAuth();
+    };
+  }, [attempt]);
 
-  return { firebaseUser, appUser, loading };
+  return { firebaseUser, appUser, loading, error, retry: () => setAttempt((n) => n + 1) };
 }

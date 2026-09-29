@@ -9,9 +9,10 @@ import { AdminScreen } from "./components/AdminScreen";
 import { SuspendedScreen } from "./components/SuspendedScreen";
 import { TERMS_VERSION } from "./types";
 import { startForegroundPush } from "./lib/foregroundPush";
+import { signOut } from "./lib/firebase";
 
 export default function App() {
-  const { firebaseUser, appUser, loading } = useAuth();
+  const { firebaseUser, appUser, loading, error, retry } = useAuth();
   const [view, setView] = useState<"home" | "admin">("home");
 
   useHeartbeat(appUser?.termsAcceptedAt ? appUser.uid : null);
@@ -38,6 +39,25 @@ export default function App() {
     return (
       <div className="sky-clear-night min-h-dvh flex items-center justify-center">
         <Loader2 className="w-6 h-6 animate-spin text-white/50" />
+      </div>
+    );
+  }
+
+  if (firebaseUser && error) {
+    return (
+      <div className="sky-clear-night min-h-dvh flex items-center justify-center px-6">
+        <div className="glass rounded-3xl p-6 max-w-sm w-full flex flex-col gap-4 text-center">
+          <p className="text-sm text-white/85">{error}</p>
+          <button
+            onClick={retry}
+            className="bg-white text-slate-900 text-sm font-semibold rounded-xl px-4 py-3"
+          >
+            Tentar de novo
+          </button>
+          <button onClick={() => signOut()} className="text-sm text-white/70 underline py-2">
+            Sair
+          </button>
+        </div>
       </div>
     );
   }

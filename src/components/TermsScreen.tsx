@@ -6,14 +6,24 @@ import { TERMS_VERSION } from "../types";
 export function TermsScreen({ uid }: { uid: string }) {
   const [checked, setChecked] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleAccept() {
     setLoading(true);
-    await updateDoc(doc(db, "users", uid), {
-      termsAcceptedAt: new Date().toISOString(),
-      termsVersion: TERMS_VERSION,
-    });
-    // O onSnapshot do useAuth já vai refletir a mudança e navegar para a Home.
+    setError(null);
+    try {
+      await updateDoc(doc(db, "users", uid), {
+        termsAcceptedAt: new Date().toISOString(),
+        termsVersion: TERMS_VERSION,
+        // Hora oficial do aceite, carimbada pelo servidor do Firebase (a
+        // hora do aparelho pode estar errada ou ser alterada).
+        termsAcceptedServerAt: serverTimestamp(),
+      });
+      // O onSnapshot do useAuth já vai refletir a mudança e navegar para a Home.
+    } catch {
+      setError("Não foi possível registrar o aceite. Verifique a internet e tente de novo.");
+      setLoading(false);
+    }
   }
 
   return (
@@ -280,6 +290,12 @@ export function TermsScreen({ uid }: { uid: string }) {
           />
           Li e aceito os termos e condições de uso do ClimaAgora.
         </label>
+
+        {error && (
+          <p role="alert" className="text-xs text-red-300">
+            {error}
+          </p>
+        )}
 
         <button
           onClick={handleAccept}

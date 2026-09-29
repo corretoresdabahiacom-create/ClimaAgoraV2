@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { Search, Send, Loader2, Check, Ban, Trash2, ShieldOff, ShieldAlert, BellRing } from "lucide-react";
-import { db, auth, collection, onSnapshot, doc, setDoc, getIdToken, Timestamp } from "../lib/firebase";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Search, Send, Loader2, Check, Ban, Trash2, ShieldOff, ShieldAlert, BellRing, RefreshCw } from "lucide-react";
+import { db, auth, collection, getDocs, doc, setDoc, getIdToken, Timestamp } from "../lib/firebase";
 import { ONLINE_THRESHOLD_MS } from "../hooks/useHeartbeat";
 import type { AppUser } from "../types";
 
@@ -32,35 +32,63 @@ const INACTIVITY_OPTIONS: { key: ActivityFilter; days: number; label: string }[]
   { key: "inactive120", days: 120, label: "Inativos 120d" },
 ];
 
-// Hook próprio: busca a coleção users inteira (só permitido pra admin,
-// via firestore.rules "allow list: if isAdmin()") e normaliza os campos
-// reais necessários para filtro/ordenação/exibição.
+// Busca a coleção users (só permitido para admin, via firestore.rules
+// "allow list: if isAdmin()") UMA vez ao abrir, e de novo só no botão
+// "Atualizar". Antes era um ouvinte em tempo real: cada pulsação de cada
+// usuário online gerava uma nova leitura para o painel aberto (com 100
+// pessoas online, cerca de 12 mil leituras por hora).
+function toRealUser(id: string, data: Record<string, any>): RealUser {
+  const lastActive: Timestamp | undefined = data.lastActiveAt;
+  return {
+    uid: id,
+    email: data.email || "(sem e-mail)",
+    role: data.role === "admin" ? "admin" : "user",
+    createdAt: data.createdAt || data.termsAcceptedAt || null,
+    lastActiveAt: lastActive && typeof lastActive.toMillis === "function" ? lastActive.toMillis() : null,
+    currentStreak: data.currentStreak || 0,
+    unlockedAchievements: (data.unlockedAchievements || []).length,
+    suspended: data.suspended === true,
+    blocked: data.blocked === true,
+  };
+}
+
 function useAllUsers() {
   const [users, setUsers] = useState<RealUser[] | null>(null);
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const unsub = onSnapshot(collection(db, "users"), (snap) => {
-      const list = snap.docs.map((d) => {
-        const data = d.data();
-        const lastActive: Timestamp | undefined = data.lastActiveAt;
-        return {
-          uid: d.id,
-          email: data.email || "(sem e-mail)",
-          role: data.role === "admin" ? "admin" : "user",
-          createdAt: data.termsAcceptedAt || data.createdAt || null,
-          lastActiveAt: lastActive ? lastActive.toMillis() : null,
-          currentStreak: data.currentStreak || 0,
-          unlockedAchievements: (data.unlockedAchievements || []).length,
-          suspended: data.suspended === true,
-          blocked: data.blocked === true,
-        } as RealUser;
-      });
-      setUsers(list);
-    });
-    return () => unsub();
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const snap = await getDocs(collection(db, "users"));
+      setUsers(snap.docs.map((d) => toRealUser(d.id, d.data())));
+      setLoadedAt(Date.now());
+    } catch {
+      setError("Não foi possível carregar os usuários. Tente de novo.");
+      setUsers((u) => u ?? []);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  return users;
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  // Atualiza a lista local depois de uma ação do admin, sem reler tudo.
+  const patchUser = useCallback((uid: string, change: Partial<RealUser> | null) => {
+    setUsers((list) =>
+      list
+        ? change === null
+          ? list.filter((u) => u.uid !== uid)
+          : list.map((u) => (u.uid === uid ? { ...u, ...change } : u))
+        : list,
+    );
+  }, []);
+
+  return { users, loadedAt, loading, error, reload, patchUser };
 }
 
 interface Props {
@@ -72,7 +100,7 @@ interface Props {
 }
 
 export function UserListManager({ currentUser, initialActivityFilter = "all", allowMessaging = true }: Props) {
-  const users = useAllUsers();
+  const { users, loadedAt, loading: usersLoading, error: usersError, reload: reloadUsers, patchUser } = useAllUsers();
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>(initialActivityFilter);
   const [sortKey, setSortKey] = useState<SortKey>("recent");
@@ -94,7 +122,13 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
   }, [initialActivityFilter]);
 
   async function toggleSuspend(u: RealUser) {
-    await setDoc(doc(db, "users", u.uid), { suspended: !u.suspended }, { merge: true });
+    setActionError(null);
+    try {
+      await setDoc(doc(db, "users", u.uid), { suspended: !u.suspended }, { merge: true });
+      patchUser(u.uid, { suspended: !u.suspended });
+    } catch {
+      setActionError("Não foi possível atualizar a suspensão.");
+    }
   }
 
   async function callAdminManageUser(targetUid: string, action: "delete" | "block" | "unblock") {
@@ -105,7 +139,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken, targetUid, action }),
     });
-    const body = await res.json();
+    const body = await res.json().catch(() => ({}));
     return { ok: res.ok && body.ok, error: body.error };
   }
 
@@ -114,6 +148,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
     setActionError(null);
     const result = await callAdminManageUser(u.uid, u.blocked ? "unblock" : "block");
     if (!result.ok) setActionError(result.error || "Não foi possível atualizar o bloqueio.");
+    else patchUser(u.uid, { blocked: !u.blocked });
     setBusyUid(null);
   }
 
@@ -122,6 +157,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
     setActionError(null);
     const result = await callAdminManageUser(uid, "delete");
     if (!result.ok) setActionError(result.error || "Não foi possível excluir este usuário.");
+    else patchUser(uid, null);
     setBusyUid(null);
     setConfirmDeleteUid(null);
   }
@@ -257,6 +293,26 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <p className="text-[11px] text-white/60">
+          {loadedAt
+            ? `Lista de ${new Date(loadedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+            : "Carregando…"}
+        </p>
+        <button
+          onClick={reloadUsers}
+          disabled={usersLoading}
+          className="glass rounded-full px-3 min-h-[36px] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${usersLoading ? "animate-spin" : ""}`} />
+          Atualizar
+        </button>
+      </div>
+      {usersError && (
+        <p role="alert" className="text-xs text-red-300 px-1">
+          {usersError}
+        </p>
+      )}
       <div className="flex flex-wrap gap-1.5">
         {(["all", "admin", "user"] as RoleFilter[]).map((r) => (
           <button

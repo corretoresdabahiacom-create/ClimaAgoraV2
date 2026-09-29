@@ -9,6 +9,7 @@ import {
   sendPasswordResetEmail,
   signOut as firebaseSignOut,
   getIdToken,
+  connectAuthEmulator,
   type User,
 } from "firebase/auth";
 import {
@@ -28,6 +29,8 @@ import {
   serverTimestamp,
   Timestamp,
   arrayUnion,
+  getCountFromServer,
+  connectFirestoreEmulator,
 } from "firebase/firestore";
 import {
   getMessaging,
@@ -50,6 +53,16 @@ const firebaseConfig = {
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+// Só para testes locais (npm run dev com VITE_FIREBASE_EMULATORS=1): usa
+// os emuladores do Firebase em vez do projeto real. Em produção a
+// variável não existe e nada muda.
+if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS === "1") {
+  connectAuthEmulator(auth, import.meta.env.VITE_AUTH_EMULATOR_URL || "http://127.0.0.1:9099", {
+    disableWarnings: true,
+  });
+  connectFirestoreEmulator(db, "127.0.0.1", Number(import.meta.env.VITE_FIRESTORE_EMULATOR_PORT || 8080));
+}
 const googleProvider = new GoogleAuthProvider();
 // Força o Google a sempre mostrar a tela de escolha de conta, mesmo que
 // o navegador já tenha uma sessão Google ativa — sem isso, o Google pode
@@ -79,6 +92,7 @@ export {
   serverTimestamp,
   Timestamp,
   arrayUnion,
+  getCountFromServer,
   getMessaging,
   getFcmToken,
   onMessage,

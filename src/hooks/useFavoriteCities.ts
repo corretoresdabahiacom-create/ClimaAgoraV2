@@ -1,26 +1,18 @@
-import { useEffect, useState, useCallback } from "react";
-import { db, doc, getDoc, setDoc } from "../lib/firebase";
+import { useCallback } from "react";
+import { db, doc, setDoc } from "../lib/firebase";
 import type { FavoriteCity } from "../types";
 
+// O limite também é conferido pelas regras do banco (firestore.rules):
+// mesmo manipulando o app, ninguém grava mais que isso.
 const MAX_FAVORITES = 6;
 
-export function useFavoriteCities(uid: string | null) {
-  const [favorites, setFavorites] = useState<FavoriteCity[]>([]);
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    if (!uid) return;
-    let cancelled = false;
-    getDoc(doc(db, "users", uid)).then((snap) => {
-      if (cancelled) return;
-      const data = snap.exists() ? snap.data() : {};
-      setFavorites(data.favoriteCities ?? []);
-      setLoaded(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [uid]);
+// Favoritos vêm do documento do usuário, que o useAuth já mantém em
+// tempo real — sem leitura extra. Ao gravar, o próprio Firestore atualiza
+// o documento na hora (antes de confirmar no servidor), então a tela
+// responde imediatamente.
+export function useFavoriteCities(uid: string | null, userData?: Record<string, any>) {
+  const favorites: FavoriteCity[] = Array.isArray(userData?.favoriteCities) ? userData!.favoriteCities : [];
+  const loaded = !!userData;
 
   const addFavorite = useCallback(
     async (city: Omit<FavoriteCity, "id">) => {
@@ -35,10 +27,12 @@ export function useFavoriteCities(uid: string | null) {
       if (exists) return { ok: false, reason: "already_saved" as const };
 
       const newFavorite: FavoriteCity = { ...city, id: crypto.randomUUID() };
-      const updated = [...favorites, newFavorite];
-      await setDoc(doc(db, "users", uid), { favoriteCities: updated }, { merge: true });
-      setFavorites(updated);
-      return { ok: true as const };
+      try {
+        await setDoc(doc(db, "users", uid), { favoriteCities: [...favorites, newFavorite] }, { merge: true });
+        return { ok: true as const };
+      } catch {
+        return { ok: false, reason: "error" as const };
+      }
     },
     [uid, favorites],
   );
@@ -46,9 +40,15 @@ export function useFavoriteCities(uid: string | null) {
   const removeFavorite = useCallback(
     async (id: string) => {
       if (!uid) return;
-      const updated = favorites.filter((f) => f.id !== id);
-      await setDoc(doc(db, "users", uid), { favoriteCities: updated }, { merge: true });
-      setFavorites(updated);
+      try {
+        await setDoc(
+          doc(db, "users", uid),
+          { favoriteCities: favorites.filter((f) => f.id !== id) },
+          { merge: true },
+        );
+      } catch {
+        // O documento volta sozinho ao estado do servidor.
+      }
     },
     [uid, favorites],
   );

@@ -1,8 +1,20 @@
 rules_version = '2';
 
+// Regras do Firestore do ClimaAgora.
+//
+// Como publicar: Console do Firebase -> Firestore Database -> Regras ->
+// colar este arquivo inteiro -> Publicar.
+//
+// O servidor (Cloudflare Functions, com a conta de serviço) NÃO passa por
+// estas regras — ele grava "blocked", "seenAlertIds", "systemStatus" e
+// remove tokens de push. Estas regras valem para o app no navegador.
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ------------------------------------------------------------------
+    // Funções de apoio
+    // ------------------------------------------------------------------
     function isSignedIn() {
       return request.auth != null;
     }
@@ -11,49 +23,135 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    function isAdmin() {
-      return isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    function myUserPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
     }
 
-    // --------------------------------------------------------------
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(myUserPath()) &&
+        get(myUserPath()).data.get('role', 'user') == 'admin';
+    }
+
+    // Conta em situação normal: logada e nem suspensa nem bloqueada.
+    // (Antes a suspensão só existia na tela; agora o banco também barra.)
+    // Quem ainda não tem documento (primeiro acesso) conta como ativo.
+    function isActive() {
+      return isSignedIn() && (
+        !exists(myUserPath()) || (
+          get(myUserPath()).data.get('suspended', false) != true &&
+          get(myUserPath()).data.get('blocked', false) != true
+        )
+      );
+    }
+
+    function isNullOrNumber(v) {
+      return v == null || v is number;
+    }
+
+    // ------------------------------------------------------------------
+    // Validação de cada campo que o próprio usuário pode gravar. Só os
+    // campos que mudaram são validados (dados antigos fora do padrão não
+    // travam as outras gravações).
+    // ------------------------------------------------------------------
+    function validFavorites(d) {
+      return d.favoriteCities is list && d.favoriteCities.size() <= 6;
+    }
+    function validTokens(d) {
+      return d.fcmTokens is list && d.fcmTokens.size() <= 10;
+    }
+    function validAlertPrefs(d) {
+      return d.alertPreferences is map &&
+        d.alertPreferences.keys().hasOnly(['rainProbabilityThreshold', 'uvThreshold', 'heatThreshold', 'coldThreshold']) &&
+        isNullOrNumber(d.alertPreferences.get('rainProbabilityThreshold', null)) &&
+        isNullOrNumber(d.alertPreferences.get('uvThreshold', null)) &&
+        isNullOrNumber(d.alertPreferences.get('heatThreshold', null)) &&
+        isNullOrNumber(d.alertPreferences.get('coldThreshold', null));
+    }
+    function validStreak(d) {
+      return d.currentStreak is int && d.currentStreak >= 0 && d.currentStreak <= 100000 &&
+        d.longestStreak is int && d.longestStreak >= 0 && d.longestStreak <= 100000 &&
+        d.lastCheckInDate is string && d.lastCheckInDate.size() == 10;
+    }
+    function validAchievements(d) {
+      return d.unlockedAchievements is list && d.unlockedAchievements.size() <= 100;
+    }
+
+    function ownerFieldsValid(changed, d) {
+      return
+        (!('favoriteCities' in changed) || validFavorites(d)) &&
+        (!('fcmTokens' in changed) || validTokens(d)) &&
+        (!('alertPreferences' in changed) || validAlertPrefs(d)) &&
+        (!('currentStreak' in changed || 'longestStreak' in changed || 'lastCheckInDate' in changed) || validStreak(d)) &&
+        (!('unlockedAchievements' in changed) || validAchievements(d)) &&
+        (!('pushDisabledByUser' in changed) || d.pushDisabledByUser is bool) &&
+        // "online agora": só a hora do servidor, nunca uma hora inventada.
+        (!('lastActiveAt' in changed) || d.lastActiveAt == request.time) &&
+        (!('termsVersion' in changed) || (d.termsVersion is string && d.termsVersion.size() <= 20)) &&
+        (!('termsAcceptedAt' in changed) || (d.termsAcceptedAt is string && d.termsAcceptedAt.size() <= 40)) &&
+        (!('termsAcceptedServerAt' in changed) || d.termsAcceptedServerAt == request.time);
+    }
+
+    // Campos que o próprio usuário pode alterar depois do cadastro.
+    // role, suspended, blocked, email, createdAt e seenAlertIds ficam de
+    // fora: só o admin (suspended) ou o servidor mexem neles.
+    function ownerWritableKeys() {
+      return [
+        'termsAcceptedAt', 'termsVersion', 'termsAcceptedServerAt',
+        'lastActiveAt',
+        'favoriteCities', 'alertPreferences',
+        'currentStreak', 'longestStreak', 'lastCheckInDate',
+        'unlockedAchievements',
+        'fcmTokens', 'pushDisabledByUser'
+      ];
+    }
+
+    // ------------------------------------------------------------------
     // users/{uid}
-    // - Cada usuário só pode ler/escrever o próprio documento.
-    // - Os campos "role" e "suspended" só podem ser alterados por quem
-    //   já é admin — um usuário comum não consegue se autopromover nem
-    //   desfazer a própria suspensão, mesmo manipulando a requisição
-    //   diretamente (a regra é validada no servidor, não confia no
-    //   cliente). O bloqueio real (Firebase Auth "disabled") é ainda
-    //   mais forte: nem chega a depender deste documento.
-    // - "list" (listar todos os usuários) só é permitido para admin —
-    //   usado pelo painel administrativo (UserListManager.tsx).
-    // --------------------------------------------------------------
+    // ------------------------------------------------------------------
     match /users/{uid} {
+      // O próprio usuário lê o seu documento mesmo suspenso (o app precisa
+      // saber da suspensão para mostrar o aviso). Admin lê todos.
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
-      allow create: if isOwner(uid) && request.resource.data.role == 'user';
+
+      // Cadastro: só o próprio usuário, sempre como "user", com o e-mail
+      // real da conta (não dá para se cadastrar com e-mail alheio aqui).
+      allow create: if isOwner(uid) &&
+        request.resource.data.keys().hasOnly(['email', 'role', 'termsAcceptedAt', 'termsVersion', 'createdAt', 'suspended']) &&
+        request.resource.data.role == 'user' &&
+        request.resource.data.get('suspended', false) == false &&
+        request.resource.data.get('email', null) == request.auth.token.get('email', null) &&
+        request.resource.data.get('termsAcceptedAt', null) == null &&
+        request.resource.data.get('termsVersion', null) == null &&
+        request.resource.data.get('createdAt', '') is string;
+
+      // Atualização pelo próprio usuário: só campos permitidos, validados,
+      // e só com a conta em situação normal.
       allow update: if isOwner(uid) &&
-        request.resource.data.role == resource.data.role &&
-        request.resource.data.get('suspended', false) == resource.data.get('suspended', false) &&
-        request.resource.data.get('blocked', false) == resource.data.get('blocked', false);
-      allow update: if isAdmin();
+        resource.data.get('suspended', false) != true &&
+        resource.data.get('blocked', false) != true &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(ownerWritableKeys()) &&
+        ownerFieldsValid(request.resource.data.diff(resource.data).affectedKeys(), request.resource.data);
+
+      // Admin: só suspender/reativar pelo app. Promoção a admin continua
+      // manual, no console do Firebase (fora do alcance do app).
+      allow update: if isAdmin() && !isOwner(uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suspended']) &&
+        request.resource.data.suspended is bool;
+
       allow delete: if isAdmin();
     }
 
-    // --------------------------------------------------------------
-    // broadcasts/{id}
-    // - Mensagens gerais (sem targetUids, ou null) -> visíveis a
-    //   qualquer usuário logado.
-    // - Mensagens direcionadas (targetUids contém uids específicos) ->
-    //   só o próprio destinatário consegue ler aquele documento
-    //   específico. Isso é verificado no SERVIDOR, por documento — não
-    //   basta a tela do app "esconder" visualmente uma mensagem alheia,
-    //   o Firestore em si já nega o acesso ao dado bruto.
-    // - Admin sempre pode ler tudo (histórico/auditoria).
-    // --------------------------------------------------------------
+    // ------------------------------------------------------------------
+    // broadcasts/{id} — avisos dentro do app
+    // - Gerais (sem targetUids) -> qualquer conta ativa.
+    // - Direcionados -> só os destinatários.
+    // - Admin lê tudo e é o único que cria/edita/apaga.
+    // ------------------------------------------------------------------
     match /broadcasts/{id} {
       allow read: if isAdmin() || (
-        isSignedIn() && (
+        isActive() && (
           !("targetUids" in resource.data) ||
           resource.data.targetUids == null ||
           resource.data.targetUids.size() == 0 ||
@@ -63,35 +161,23 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // --------------------------------------------------------------
-    // ads/{adId}
-    // - Leitura exige login (o app inteiro é autenticado).
-    // - Escrita (criar/editar/excluir) exige role "admin".
-    // --------------------------------------------------------------
+    // ------------------------------------------------------------------
+    // ads/{adId} — anúncios
+    // ------------------------------------------------------------------
     match /ads/{adId} {
-      allow read: if isSignedIn();
+      allow read: if isActive();
       allow create, update, delete: if isAdmin();
     }
 
-    // --------------------------------------------------------------
-    // systemStatus/{source}
-    // - Status real de disponibilidade das fontes de dado (INMET,
-    //   Open-Meteo), gravado só pelo servidor (Service Account, que
-    //   ignora estas regras) em functions/_shared/systemStatus.ts.
-    // - Só admin pode ler — informação operacional interna, não
-    //   relevante nem exposta ao usuário final.
-    // --------------------------------------------------------------
+    // ------------------------------------------------------------------
+    // systemStatus/{source} — status das fontes (gravado só pelo servidor)
+    // ------------------------------------------------------------------
     match /systemStatus/{source} {
       allow read: if isAdmin();
-      allow write: if false; // só o servidor (Service Account) escreve
+      allow write: if false;
     }
 
-    // --------------------------------------------------------------
-    // Camada extra de defesa: nega explicitamente qualquer coleção não
-    // listada acima. O Firestore já nega por padrão nesse caso, mas
-    // deixamos explícito para não depender desse comportamento implícito
-    // caso uma coleção nova seja criada no futuro sem regra própria.
-    // --------------------------------------------------------------
+    // Qualquer outra coleção: negado.
     match /{document=**} {
       allow read, write: if false;
     }

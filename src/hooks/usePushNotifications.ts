@@ -3,7 +3,6 @@ import {
   app,
   db,
   doc,
-  getDoc,
   setDoc,
   arrayUnion,
   getMessaging,
@@ -27,14 +26,18 @@ export type PushStatus = "unsupported" | "loading" | "default" | "denied" | "ena
 
 const AUTO_PROMPT_KEY = "climaagora_push_auto_prompted";
 
-export function usePushNotifications(uid: string | null) {
+export function usePushNotifications(uid: string | null, userData?: Record<string, any>) {
   const [browserPermission, setBrowserPermission] = useState<NotificationPermission | "unsupported" | "loading">(
     "loading",
   );
-  const [appEnabled, setAppEnabled] = useState(false);
-  const [disabledByUser, setDisabledByUser] = useState(false);
+  // Estado real do app vem do documento do usuário (já em tempo real no
+  // useAuth) — sem leitura extra do banco.
+  const tokens: string[] = Array.isArray(userData?.fcmTokens) ? userData!.fcmTokens : [];
+  const appEnabled = tokens.length > 0;
+  const disabledByUser = userData?.pushDisabledByUser === true;
   const autoAttemptedRef = useRef(false);
-  const knownTokensRef = useRef<string[]>([]);
+  const knownTokensRef = useRef<string[]>(tokens);
+  knownTokensRef.current = tokens;
   const syncedRef = useRef(false);
 
   useEffect(() => {
@@ -51,23 +54,6 @@ export function usePushNotifications(uid: string | null) {
       cancelled = true;
     };
   }, []);
-
-  // Carrega a preferência real do app a partir do Firestore.
-  useEffect(() => {
-    if (!uid) return;
-    let cancelled = false;
-    getDoc(doc(db, "users", uid)).then((snap) => {
-      if (cancelled) return;
-      const data = snap.exists() ? snap.data() : {};
-      const tokens: string[] = data.fcmTokens ?? [];
-      knownTokensRef.current = tokens;
-      setAppEnabled(tokens.length > 0);
-      setDisabledByUser(data.pushDisabledByUser === true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [uid]);
 
   const status: PushStatus =
     browserPermission === "loading"
@@ -103,7 +89,6 @@ export function usePushNotifications(uid: string | null) {
         });
         if (token && !knownTokensRef.current.includes(token)) {
           await setDoc(doc(db, "users", uid), { fcmTokens: arrayUnion(token) }, { merge: true });
-          knownTokensRef.current = [...knownTokensRef.current, token];
         }
       } catch {
         // Sem rede ou sem suporte agora: tenta de novo na próxima abertura.
@@ -140,12 +125,7 @@ export function usePushNotifications(uid: string | null) {
         { fcmTokens: arrayUnion(token), pushDisabledByUser: false },
         { merge: true },
       );
-      knownTokensRef.current = knownTokensRef.current.includes(token)
-        ? knownTokensRef.current
-        : [...knownTokensRef.current, token];
       syncedRef.current = true;
-      setAppEnabled(true);
-      setDisabledByUser(false);
       return { ok: true as const };
     } catch (err: any) {
       return { ok: false, reason: "error" as const, error: String(err?.message || err) };
@@ -177,9 +157,6 @@ export function usePushNotifications(uid: string | null) {
     if (!uid) return { ok: false as const };
     try {
       await setDoc(doc(db, "users", uid), { fcmTokens: [], pushDisabledByUser: true }, { merge: true });
-      knownTokensRef.current = [];
-      setAppEnabled(false);
-      setDisabledByUser(true);
       return { ok: true as const };
     } catch {
       return { ok: false as const };
