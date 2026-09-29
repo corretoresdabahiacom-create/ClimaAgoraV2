@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Satellite, Loader2, ImageIcon, Film, Trash2, Download, Play, Pause, Maximize2, X } from "lucide-react";
 import { InfoButton } from "./InfoButton";
+import { apiFetch } from "../lib/api";
 
 // Imagens de satélite oficiais do INMET — as mesmas funções do site
 // inmet-api-front.vercel.app (satélite, área, parâmetro, horário, gerar
@@ -50,7 +51,7 @@ const PARAM_HELP: Record<string, string> = {
 
 async function api<T>(params: Record<string, string>): Promise<T> {
   const qs = new URLSearchParams(params).toString();
-  const res = await fetch(`/api/inmet-satelite?${qs}`);
+  const res = await apiFetch(`/api/inmet-satelite?${qs}`);
   if (!res.ok) {
     let msg = "Não foi possível falar com o INMET agora.";
     try {
@@ -65,7 +66,7 @@ async function api<T>(params: Record<string, string>): Promise<T> {
 
 async function fetchFrame(sel: { sat: string; area: string; param: string }, h: Hora): Promise<Frame> {
   const qs = new URLSearchParams({ op: "imagem", ...sel, data: h.data, hora: h.hora }).toString();
-  const res = await fetch(`/api/inmet-satelite?${qs}`);
+  const res = await apiFetch(`/api/inmet-satelite?${qs}`);
   if (!res.ok) {
     let msg = "Imagem indisponível.";
     try {

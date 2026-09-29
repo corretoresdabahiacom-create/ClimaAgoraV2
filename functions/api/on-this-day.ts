@@ -11,7 +11,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const url = new URL(context.request.url);
   const lat = parseFloat(url.searchParams.get("lat") || "");
   const lon = parseFloat(url.searchParams.get("lon") || "");
-  const debugMode = url.searchParams.get("debug") === "1";
 
   if (isNaN(lat) || isNaN(lon)) {
     return new Response(JSON.stringify({ available: false, reason: "coords_invalidas" }), {
@@ -37,8 +36,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           available: false,
-          reason: `Open-Meteo Archive respondeu ${res.status}`,
-          ...(debugMode ? { debugUrl: archiveUrl, debugStatus: res.status, debugBody: rawText.slice(0, 300) } : {}),
+          reason: `Open-Meteo Archive respondeu ${res.status}`
         }),
         { headers: { "Content-Type": "application/json" } },
       );
@@ -50,8 +48,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           available: false,
-          reason: "Resposta sem dados diários",
-          ...(debugMode ? { debugUrl: archiveUrl, debugBody: rawText.slice(0, 300) } : {}),
+          reason: "Resposta sem dados diários"
         }),
         { headers: { "Content-Type": "application/json" } },
       );
@@ -73,8 +70,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         available: false,
-        reason: "Erro de conexão ou parsing",
-        ...(debugMode ? { debugUrl: archiveUrl, debugError: String(err?.message || err) } : {}),
+        reason: "Erro de conexão ou parsing"
       }),
       { headers: { "Content-Type": "application/json" } },
     );

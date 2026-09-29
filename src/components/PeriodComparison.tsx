@@ -3,6 +3,7 @@ import { Loader2, Search, Droplets, Sun, Wind } from "lucide-react";
 import { SimpleBarChart } from "./SimpleBarChart";
 import { getUvLevel } from "./UvIndexCard";
 import { getAqiLevel } from "./AirQualityCard";
+import { apiFetch } from "../lib/api";
 
 // Compara duas janelas de datas escolhidas livremente pelo usuário (ex:
 // jan–jun de 2025 x jan–jun de 2026), mês a mês, para três medidas:
@@ -57,7 +58,7 @@ interface MetricDef {
 }
 
 async function getJson(url: string): Promise<any> {
-  const res = await fetch(url);
+  const res = await apiFetch(url);
   let body: any = null;
   try {
     body = await res.json();

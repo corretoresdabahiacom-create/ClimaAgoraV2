@@ -39,7 +39,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const url = new URL(context.request.url);
   const city = url.searchParams.get("city")?.trim();
   const state = url.searchParams.get("state")?.trim() || "";
-  const debugMode = url.searchParams.get("debug") === "1";
 
   if (!city) {
     return new Response(JSON.stringify({ news: [] }), {
@@ -49,7 +48,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   if (!context.env.NEWSDATA_API_KEY) {
     return new Response(
-      JSON.stringify({ news: [], ...(debugMode ? { error: "NEWSDATA_API_KEY não configurada" } : {}) }),
+      JSON.stringify({ news: [] }),
       { headers: { "Content-Type": "application/json" } },
     );
   }
@@ -94,7 +93,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }));
 
   return new Response(
-    JSON.stringify({ news, scope, ...(debugMode ? { debug1, debug2, debug3, debug4 } : {}) }),
+    JSON.stringify({ news, scope }),
     { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=900" } },
   );
 };

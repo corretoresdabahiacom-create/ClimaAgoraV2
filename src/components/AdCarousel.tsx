@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import { db, collection, query, where, onSnapshot } from "../lib/firebase";
 import type { Advertisement } from "../types";
+import { isSafeHttpsUrl } from "../lib/safeUrl";
 
 const AUTOPLAY_INTERVAL_MS = 5000;
 const MAX_ADS = 5;
@@ -36,10 +37,11 @@ export function AdCarousel() {
 
   const goTo = (i: number) => setIndex(((i % ads.length) + ads.length) % ads.length);
   const ad = ads[index];
-  const Wrapper: any = ad.ctaUrl ? "a" : "div";
-  const wrapperProps = ad.ctaUrl
-    ? { href: ad.ctaUrl, target: "_blank", rel: "noopener noreferrer sponsored" }
-    : {};
+  // Link e imagem só com https:// (defesa extra além das regras do banco).
+  const ctaUrl = isSafeHttpsUrl(ad.ctaUrl) ? ad.ctaUrl : null;
+  const imageUrl = isSafeHttpsUrl(ad.imageUrl) ? ad.imageUrl : null;
+  const Wrapper: any = ctaUrl ? "a" : "div";
+  const wrapperProps = ctaUrl ? { href: ctaUrl, target: "_blank", rel: "noopener noreferrer sponsored" } : {};
 
   return (
     <div
@@ -69,16 +71,16 @@ export function AdCarousel() {
           {...wrapperProps}
           className="glass-strong rounded-2xl overflow-hidden flex flex-col flex-1 min-w-0 animate-fade-in"
         >
-          {ad.type !== "text" && ad.imageUrl && (
+          {ad.type !== "text" && imageUrl && (
             <div
               className="h-32 bg-cover bg-center bg-white/5 no-invert"
-              style={{ backgroundImage: `url(${ad.imageUrl})` }}
+              style={{ backgroundImage: `url(${JSON.stringify(imageUrl)})` }}
             />
           )}
           <div className="p-4 flex flex-col gap-1.5 text-center items-center">
             <p className="font-semibold text-sm">{ad.title}</p>
             <p className="text-xs text-white/58 line-clamp-3">{ad.description}</p>
-            {ad.ctaUrl && (
+            {ctaUrl && (
               <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-sky-300">
                 {ad.ctaText || "Saiba mais"}
                 <ExternalLink className="w-3 h-3" />

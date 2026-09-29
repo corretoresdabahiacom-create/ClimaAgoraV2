@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { History, CalendarRange } from "lucide-react";
 import { getWeatherCodeInfo } from "../lib/weatherCodes";
 import { PeriodComparison } from "./PeriodComparison";
+import { apiFetch } from "../lib/api";
 
 interface OnThisDay {
   available: boolean;
@@ -19,7 +20,7 @@ export function OnThisDayCard({ lat, lon, isAdmin }: { lat: number; lon: number;
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/on-this-day?lat=${lat}&lon=${lon}`)
+    apiFetch(`/api/on-this-day?lat=${lat}&lon=${lon}`)
       .then((r) => r.json())
       .then((body) => {
         if (!cancelled) setData(body);

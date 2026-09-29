@@ -101,7 +101,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   // que a fonte de fato fornece.
   const requestedDays = parseInt(url.searchParams.get("days") || "7", 10);
   const forecastDays = Math.min(16, Math.max(1, isNaN(requestedDays) ? 8 : requestedDays));
-  const debugMode = url.searchParams.get("debug") === "1";
 
   if (isNaN(lat) || isNaN(lon)) {
     return new Response(
@@ -263,22 +262,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     fetchedAt: new Date().toISOString(),
   };
 
-  return new Response(
-    JSON.stringify({
-      ...weatherData,
-      ...(debugMode
-        ? {
-            debugRaw: {
-              precipitation_raw: forecast.current.precipitation,
-              visibility_raw: forecast.current.visibility,
-              pressure_msl_raw: forecast.current.pressure_msl,
-              note: "Se visibility_raw for um número bem maior que ~24000, provavelmente está em pés, não metros.",
-            },
-          }
-        : {}),
-    }),
-    {
-      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
-    },
-  );
+  return new Response(JSON.stringify(weatherData), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+  });
 };

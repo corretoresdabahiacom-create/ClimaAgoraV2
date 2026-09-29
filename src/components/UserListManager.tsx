@@ -3,6 +3,8 @@ import { Search, Send, Loader2, Check, Ban, Trash2, ShieldOff, ShieldAlert, Bell
 import { db, auth, collection, getDocs, doc, setDoc, getIdToken, Timestamp } from "../lib/firebase";
 import { ONLINE_THRESHOLD_MS } from "../hooks/useHeartbeat";
 import type { AppUser } from "../types";
+import { apiFetch } from "../lib/api";
+import { logAdminAction } from "../lib/adminLog";
 
 interface RealUser {
   uid: string;
@@ -126,6 +128,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
     try {
       await setDoc(doc(db, "users", u.uid), { suspended: !u.suspended }, { merge: true });
       patchUser(u.uid, { suspended: !u.suspended });
+      logAdminAction(u.suspended ? "reativar" : "suspender", [u.uid], `alvo: ${u.email}`);
     } catch {
       setActionError("Não foi possível atualizar a suspensão.");
     }
@@ -134,7 +137,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
   async function callAdminManageUser(targetUid: string, action: "delete" | "block" | "unblock") {
     if (!auth.currentUser) return { ok: false, error: "Sessão inválida." };
     const idToken = await getIdToken(auth.currentUser);
-    const res = await fetch("/api/admin-manage-user", {
+    const res = await apiFetch("/api/admin-manage-user", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken, targetUid, action }),
@@ -233,41 +236,63 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
     if (!message.trim() || selected.size === 0) return;
     setSending(true);
     setSendResultNote(null);
+    setActionError(null);
 
     if (channel === "app") {
-      const id = crypto.randomUUID();
-      await setDoc(doc(db, "broadcasts", id), {
-        message: message.trim(),
-        createdAt: new Date().toISOString(),
-        createdBy: currentUser.uid,
-        targetUids: Array.from(selected),
-      });
-      setSent(true);
-    } else {
-      // Push real via FCM, imediato, só para quem tem token salvo.
       try {
-        const idToken = auth.currentUser ? await getIdToken(auth.currentUser) : null;
-        const res = await fetch("/api/admin-send-notification", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            idToken,
-            targetUids: Array.from(selected),
-            title: "ClimaAgora",
-            body: message.trim(),
-          }),
+        const id = crypto.randomUUID();
+        await setDoc(doc(db, "broadcasts", id), {
+          message: message.trim(),
+          createdAt: new Date().toISOString(),
+          createdBy: currentUser.uid,
+          targetUids: Array.from(selected),
         });
-        const result = await res.json();
-        if (res.ok && result.ok) {
+        logAdminAction("aviso", Array.from(selected), message.trim());
+        setSent(true);
+      } catch {
+        setActionError("Não foi possível publicar o aviso. Tente de novo.");
+        setSending(false);
+        return;
+      }
+    } else {
+      // Push real via FCM, imediato, só para quem tem token salvo. Vai em
+      // lotes de 20 destinatários (limite do servidor no plano grátis da
+      // Cloudflare); quem não coube num lote é reenviado no seguinte.
+      try {
+        let pending = Array.from(selected);
+        let sentTotal = 0;
+        let withoutToken = 0;
+        let rounds = 0;
+        let error: string | null = null;
+        while (pending.length > 0 && rounds < 60) {
+          rounds++;
+          const batch = pending.slice(0, 20);
+          pending = pending.slice(20);
+          const idToken = auth.currentUser ? await getIdToken(auth.currentUser) : null;
+          const res = await apiFetch("/api/admin-send-notification", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken, targetUids: batch, title: "ClimaAgora", body: message.trim() }),
+          });
+          const result = await res.json().catch(() => ({}));
+          if (!res.ok || !result.ok) {
+            error = result.error || "Falha ao enviar notificação push.";
+            break;
+          }
+          sentTotal += result.sent || 0;
+          withoutToken += result.usersWithoutToken || 0;
+          if (Array.isArray(result.notSentUids) && result.notSentUids.length) {
+            pending = [...result.notSentUids, ...pending];
+          }
+        }
+        if (error) {
+          setActionError(error);
+        } else {
           setSent(true);
           setSendResultNote(
-            `${result.sent} notificação(ões) entregue(s)` +
-              (result.usersWithoutToken > 0
-                ? ` · ${result.usersWithoutToken} selecionado(s) sem notificação ativada`
-                : ""),
+            `${sentTotal} notificação(ões) entregue(s)` +
+              (withoutToken > 0 ? ` · ${withoutToken} selecionado(s) sem notificação ativada` : ""),
           );
-        } else {
-          setActionError(result.error || "Falha ao enviar notificação push.");
         }
       } catch {
         setActionError("Falha de conexão ao enviar notificação push.");
@@ -449,7 +474,12 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
                 </p>
               </div>
 
-              {!isSelf && (
+              {!isSelf && u.role === "admin" && (
+                <span className="text-[10px] text-white/40 shrink-0" title="Contas de admin só são alteradas no console do Firebase">
+                  protegido
+                </span>
+              )}
+              {!isSelf && u.role !== "admin" && (
                 <>
                   {confirmDeleteUid === u.uid ? (
                     <div className="flex items-center gap-1.5 shrink-0">

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CalendarRange, Loader2, Search } from "lucide-react";
 import { SimpleBarChart } from "./SimpleBarChart";
+import { apiFetch } from "../lib/api";
 
 interface DayPoint {
   date: string;
@@ -55,7 +56,7 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
     setError(null);
     setDayResult(null);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/date-range-weather?lat=${lat}&lon=${lon}&start=${startDate}&end=${endDate}`,
       );
       const body = await res.json();
@@ -76,7 +77,7 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
     setError(null);
     setYearResult(null);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/year-range-weather?lat=${lat}&lon=${lon}&startYear=${startYear}&endYear=${endYear}`,
       );
       const body = await res.json();

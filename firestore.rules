@@ -134,13 +134,17 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(ownerWritableKeys()) &&
         ownerFieldsValid(request.resource.data.diff(resource.data).affectedKeys(), request.resource.data);
 
-      // Admin: só suspender/reativar pelo app. Promoção a admin continua
-      // manual, no console do Firebase (fora do alcance do app).
+      // Admin: só suspender/reativar pelo app, e nunca outro admin.
+      // Promoção a admin continua manual, no console do Firebase (fora do
+      // alcance do app).
       allow update: if isAdmin() && !isOwner(uid) &&
+        resource.data.get('role', 'user') != 'admin' &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['suspended']) &&
         request.resource.data.suspended is bool;
 
-      allow delete: if isAdmin();
+      // Excluir: admin, e nunca a conta de outro admin (nem a própria).
+      allow delete: if isAdmin() && !isOwner(uid) &&
+        resource.data.get('role', 'user') != 'admin';
     }
 
     // ------------------------------------------------------------------
@@ -164,9 +168,44 @@ service cloud.firestore {
     // ------------------------------------------------------------------
     // ads/{adId} — anúncios
     // ------------------------------------------------------------------
+    // Link e imagem do anúncio: vazio ou endereço https:// (nada de
+    // javascript:, data: ou http:). Só confere o campo que mudou, para
+    // anúncio antigo continuar podendo ser ativado/desativado.
+    function validAdUrl(v) {
+      return v == null || v == '' || (v is string && v.size() <= 500 && v.matches('https://[^\\s]+'));
+    }
+    function adFieldsValid(changed, d) {
+      return (!('imageUrl' in changed) || validAdUrl(d.get('imageUrl', null))) &&
+        (!('ctaUrl' in changed) || validAdUrl(d.get('ctaUrl', null)));
+    }
+
     match /ads/{adId} {
       allow read: if isActive();
-      allow create, update, delete: if isAdmin();
+      allow create: if isAdmin() && adFieldsValid(request.resource.data.keys(), request.resource.data);
+      allow update: if isAdmin() &&
+        adFieldsValid(request.resource.data.diff(resource.data).affectedKeys(), request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // adminLog/{id} — registro das ações do painel admin
+    // - Admin lê. Admin só CRIA, com o próprio uid/e-mail e a hora do
+    //   servidor. Ninguém edita nem apaga (o servidor grava as ações que
+    //   passam por ele, como bloquear e excluir).
+    // ------------------------------------------------------------------
+    match /adminLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['at', 'actorUid', 'actorEmail', 'action', 'targetUids', 'detail']) &&
+        request.resource.data.actorUid == request.auth.uid &&
+        request.resource.data.get('actorEmail', null) == request.auth.token.get('email', null) &&
+        request.resource.data.at == request.time &&
+        request.resource.data.action is string && request.resource.data.action.size() <= 40 &&
+        (!('targetUids' in request.resource.data) ||
+          (request.resource.data.targetUids is list && request.resource.data.targetUids.size() <= 50)) &&
+        (!('detail' in request.resource.data) ||
+          (request.resource.data.detail is string && request.resource.data.detail.size() <= 300));
+      allow update, delete: if false;
     }
 
     // ------------------------------------------------------------------

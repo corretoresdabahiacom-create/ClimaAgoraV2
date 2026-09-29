@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Waves, AlertCircle, ArrowUpCircle, ArrowDownCircle } from "lucide-react";
+import { apiFetch } from "../lib/api";
 
 interface TideEvent {
   time: string;
@@ -34,7 +35,7 @@ export function TideCard({ lat, lon }: { lat: number; lon: number }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/tide?lat=${lat}&lon=${lon}`)
+    apiFetch(`/api/tide?lat=${lat}&lon=${lon}`)
       .then((r) => r.json())
       .then((body) => {
         if (!cancelled) setData(body);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Newspaper, ExternalLink, ChevronDown } from "lucide-react";
 import type { NewsItem } from "../types";
+import { apiFetch } from "../lib/api";
 
 function timeAgo(iso: string): string {
   const diffH = Math.round((Date.now() - new Date(iso).getTime()) / 3_600_000);
@@ -18,7 +19,7 @@ export function NewsPanel({ city, state }: { city: string; state: string }) {
   useEffect(() => {
     if (!city) return;
     let cancelled = false;
-    fetch(`/api/news?city=${encodeURIComponent(city)}&state=${encodeURIComponent(state)}`)
+    apiFetch(`/api/news?city=${encodeURIComponent(city)}&state=${encodeURIComponent(state)}`)
       .then((r) => (r.ok ? r.json() : { news: [], scope: "city" }))
       .then((body) => {
         if (!cancelled) {

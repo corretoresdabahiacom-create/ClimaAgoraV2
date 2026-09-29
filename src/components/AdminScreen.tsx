@@ -26,9 +26,12 @@ import {
   Timestamp,
   where,
   getCountFromServer,
+  getDocs,
 } from "../lib/firebase";
 import { ONLINE_THRESHOLD_MS } from "../hooks/useHeartbeat";
 import { UserListManager } from "./UserListManager";
+import { logAdminAction } from "../lib/adminLog";
+import { isSafeHttpsUrl } from "../lib/safeUrl";
 import type { Advertisement, AppUser, Broadcast } from "../types";
 
 interface Props {
@@ -128,6 +131,37 @@ function TabButton({
   );
 }
 
+interface AdminLogRow {
+  when: string;
+  who: string;
+  action: string;
+  detail: string;
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  suspender: "suspendeu",
+  reativar: "reativou",
+  bloquear: "bloqueou",
+  desbloquear: "desbloqueou",
+  excluir: "excluiu conta",
+  push: "enviou push",
+  aviso: "enviou aviso",
+  "aviso-todos": "enviou aviso a todos",
+  "anuncio-criar": "criou anúncio",
+  "anuncio-ativar": "ativou anúncio",
+  "anuncio-desativar": "desativou anúncio",
+  "anuncio-excluir": "excluiu anúncio",
+};
+
+function toLogRow(d: Record<string, any>): AdminLogRow {
+  const at: Timestamp | undefined = d.at;
+  const when =
+    at && typeof at.toDate === "function"
+      ? at.toDate().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+      : "—";
+  return { when, who: d.actorEmail || d.actorUid || "?", action: String(d.action || ""), detail: String(d.detail || "") };
+}
+
 function DashboardTab({
   onSelectSegment,
 }: {
@@ -145,6 +179,7 @@ function DashboardTab({
   const [refreshing, setRefreshing] = useState(false);
   const [countsAt, setCountsAt] = useState<number | null>(null);
   const [countsError, setCountsError] = useState<string | null>(null);
+  const [logEntries, setLogEntries] = useState<AdminLogRow[] | null>(null);
 
   // Contagens feitas pelo próprio Firestore (count), sem baixar os
   // documentos: cada contagem custa 1 leitura a cada 1.000 usuários.
@@ -171,6 +206,9 @@ function DashboardTab({
       // "Inativos 30+ dias" = nunca pulsaram OU pulsaram há mais de 30 dias.
       setInactive30(Math.max(0, totalN - active30.data().count));
       setCountsAt(Date.now());
+      getDocs(query(collection(db, "adminLog"), orderBy("at", "desc"), limit(15) as any))
+        .then((snap) => setLogEntries(snap.docs.map((d) => toLogRow(d.data()))))
+        .catch(() => setLogEntries([]));
     } catch {
       setCountsError("Não foi possível atualizar os números agora.");
     } finally {
@@ -293,6 +331,27 @@ function DashboardTab({
         Verificado automaticamente a cada consulta real de clima — você é notificado por
         push assim que uma fonte cair ou voltar.
       </p>
+
+      <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide mt-2 px-1">
+        Últimas ações do admin
+      </p>
+      <div className="glass rounded-2xl p-4">
+        {logEntries === null ? (
+          <p className="text-xs text-white/60">Carregando…</p>
+        ) : logEntries.length === 0 ? (
+          <p className="text-xs text-white/60">Nenhuma ação registrada ainda.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {logEntries.map((e, i) => (
+              <li key={i} className="text-xs text-white/80 leading-snug">
+                <span className="text-white/60">{e.when}</span> · {e.who} ·{" "}
+                <span className="font-semibold">{ACTION_LABELS[e.action] ?? e.action}</span>
+                {e.detail && <span className="text-white/70"> — {e.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
@@ -337,6 +396,7 @@ function AdsManager({ currentUser }: { currentUser: AppUser }) {
   const [showForm, setShowForm] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [limitWarning, setLimitWarning] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     const q = query(collection(db, "ads"), orderBy("order", "asc"));
@@ -350,18 +410,34 @@ function AdsManager({ currentUser }: { currentUser: AppUser }) {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    setFormError(null);
+    // Link e imagem só com https:// — as regras do banco conferem de novo.
+    for (const [label, value] of [["Imagem", form.imageUrl], ["Link", form.ctaUrl]] as const) {
+      if (value.trim() && !isSafeHttpsUrl(value.trim())) {
+        setFormError(`${label}: use um endereço completo começando com https://`);
+        return;
+      }
+    }
     setCreating(true);
     const id = crypto.randomUUID();
-    await setDoc(doc(db, "ads", id), {
-      ...form,
-      order: ads.length,
-      active: activeCount < MAX_ACTIVE_ADS,
-      createdBy: currentUser.uid,
-      createdAt: new Date().toISOString(),
-    });
-    setForm(EMPTY_FORM);
-    setShowForm(false);
-    setCreating(false);
+    try {
+      await setDoc(doc(db, "ads", id), {
+        ...form,
+        imageUrl: form.imageUrl.trim(),
+        ctaUrl: form.ctaUrl.trim(),
+        order: ads.length,
+        active: activeCount < MAX_ACTIVE_ADS,
+        createdBy: currentUser.uid,
+        createdAt: new Date().toISOString(),
+      });
+      logAdminAction("anuncio-criar", [], form.title);
+      setForm(EMPTY_FORM);
+      setShowForm(false);
+    } catch {
+      setFormError("Não foi possível salvar o anúncio.");
+    } finally {
+      setCreating(false);
+    }
   }
 
   async function toggleActive(ad: Advertisement) {
@@ -371,10 +447,12 @@ function AdsManager({ currentUser }: { currentUser: AppUser }) {
       return;
     }
     await updateDoc(doc(db, "ads", ad.id), { active: !ad.active });
+    logAdminAction(ad.active ? "anuncio-desativar" : "anuncio-ativar", [], ad.title);
   }
 
   async function removeAd(id: string) {
     await updateDoc(doc(db, "ads", id), { active: false, deletedAt: new Date().toISOString() });
+    logAdminAction("anuncio-excluir", [], ads.find((a) => a.id === id)?.title ?? id);
     setConfirmDeleteId(null);
   }
 
@@ -439,6 +517,11 @@ function AdsManager({ currentUser }: { currentUser: AppUser }) {
             value={form.ctaUrl}
             onChange={(v) => setForm((f) => ({ ...f, ctaUrl: v }))}
           />
+          {formError && (
+            <p role="alert" className="text-xs text-red-300">
+              {formError}
+            </p>
+          )}
           <button
             type="submit"
             disabled={creating}
@@ -458,7 +541,7 @@ function AdsManager({ currentUser }: { currentUser: AppUser }) {
               {ad.imageUrl && (
                 <div
                   className="w-14 h-14 rounded-xl bg-cover bg-center shrink-0 bg-white/5 no-invert"
-                  style={{ backgroundImage: `url(${ad.imageUrl})` }}
+                  style={isSafeHttpsUrl(ad.imageUrl) ? { backgroundImage: `url(${JSON.stringify(ad.imageUrl)})` } : undefined}
                 />
               )}
               <div className="flex-1 min-w-0">
@@ -550,6 +633,7 @@ function BroadcastManager({ currentUser }: { currentUser: AppUser }) {
       createdBy: currentUser.uid,
       targetUids: null,
     });
+    logAdminAction("aviso-todos", [], message.trim());
     setMessage("");
     setSending(false);
     setSent(true);
@@ -591,6 +675,7 @@ function BroadcastManager({ currentUser }: { currentUser: AppUser }) {
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Escreva o aviso para todos os usuários..."
               rows={3}
+              maxLength={300}
               className="bg-black/25 rounded-lg px-3 py-2 text-sm outline-none border border-white/5 focus:border-white/20 resize-none"
             />
             <button

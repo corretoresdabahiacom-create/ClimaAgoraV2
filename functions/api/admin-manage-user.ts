@@ -16,12 +16,15 @@
 // cliente) se esse usuário verificado realmente tem role "admin".
 
 import { getGoogleAccessToken, getProjectId } from "../_shared/googleAuth";
+import { writeAdminLog } from "../_shared/adminLog";
 
 interface Env {
   FIREBASE_SERVICE_ACCOUNT_JSON: string;
 }
 
-async function verifyIdTokenAndGetUid(accessToken: string, idToken: string): Promise<string | null> {
+const UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+async function verifyIdToken(accessToken: string, idToken: string): Promise<{ uid: string; email: string | null } | null> {
   try {
     const res = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup", {
       method: "POST",
@@ -30,21 +33,26 @@ async function verifyIdTokenAndGetUid(accessToken: string, idToken: string): Pro
     });
     if (!res.ok) return null;
     const data: any = await res.json();
-    return data?.users?.[0]?.localId ?? null;
+    const u = data?.users?.[0];
+    return u?.localId ? { uid: u.localId, email: u.email ?? null } : null;
   } catch {
     return null;
   }
 }
 
-async function getUserRole(accessToken: string, projectId: string, uid: string): Promise<string | null> {
+async function getUserInfo(
+  accessToken: string,
+  projectId: string,
+  uid: string,
+): Promise<{ role: string | null; email: string | null }> {
   try {
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${uid}`;
     const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-    if (!res.ok) return null;
+    if (!res.ok) return { role: null, email: null };
     const data: any = await res.json();
-    return data?.fields?.role?.stringValue ?? null;
+    return { role: data?.fields?.role?.stringValue ?? null, email: data?.fields?.email?.stringValue ?? null };
   } catch {
-    return null;
+    return { role: null, email: null };
   }
 }
 
@@ -120,7 +128,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
 
   const { idToken, targetUid, action } = body || {};
-  if (!idToken || !targetUid || !["delete", "block", "unblock"].includes(action)) {
+  if (
+    typeof idToken !== "string" ||
+    typeof targetUid !== "string" ||
+    !UID_RE.test(targetUid) ||
+    !["delete", "block", "unblock"].includes(action)
+  ) {
     return new Response(
       JSON.stringify({ error: "idToken, targetUid e action (delete/block/unblock) são obrigatórios." }),
       { status: 400, headers: { "Content-Type": "application/json" } },
@@ -136,36 +149,59 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   // 1. Verifica de verdade quem está chamando — nunca confiamos numa
   // afirmação do cliente, só no que o próprio Google confirma sobre o
   // token apresentado.
-  const callerUid = await verifyIdTokenAndGetUid(accessToken, idToken);
-  if (!callerUid) {
+  const caller = await verifyIdToken(accessToken, idToken);
+  if (!caller) {
     return new Response(JSON.stringify({ error: "Sessão inválida ou expirada." }), {
       status: 401,
       headers: { "Content-Type": "application/json" },
     });
   }
+  const callerUid = caller.uid;
 
   // 2. Confirma, com a autoridade do servidor (não do cliente), que
   // esse usuário verificado é mesmo admin.
-  const callerRole = await getUserRole(accessToken, projectId, callerUid);
-  if (callerRole !== "admin") {
-    return new Response(JSON.stringify({ error: "Apenas administradores podem excluir usuários." }), {
+  const callerInfo = await getUserInfo(accessToken, projectId, callerUid);
+  if (callerInfo.role !== "admin") {
+    return new Response(JSON.stringify({ error: "Apenas administradores podem fazer isso." }), {
       status: 403,
       headers: { "Content-Type": "application/json" },
     });
   }
 
-  // 3. Proteção extra óbvia: um admin não pode se autoexcluir/autobloquear
-  // por aqui (evita acidente que tira o próprio acesso ao painel).
+  // 3. Um admin não pode se autoexcluir/autobloquear por aqui (evita
+  // tirar o próprio acesso ao painel por acidente)...
   if (targetUid === callerUid) {
     return new Response(JSON.stringify({ error: "Você não pode executar esta ação na sua própria conta." }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
   }
+  // ...nem bloquear ou excluir outro admin: isso se faz no console do
+  // Firebase, depois de tirar o papel de admin.
+  const target = await getUserInfo(accessToken, projectId, targetUid);
+  if (target.role === "admin") {
+    return new Response(
+      JSON.stringify({ error: "Não é possível bloquear ou excluir outro administrador pelo painel." }),
+      { status: 403, headers: { "Content-Type": "application/json" } },
+    );
+  }
+  const logDetail = target.email ? `alvo: ${target.email}` : undefined;
+  const actionLabel = action === "delete" ? "excluir" : action === "block" ? "bloquear" : "desbloquear";
 
   if (action === "delete") {
     const authDeleted = await deleteAuthAccount(accessToken, projectId, targetUid);
     const docDeleted = await deleteFirestoreDoc(accessToken, projectId, targetUid);
+    if (authDeleted || docDeleted) {
+      context.waitUntil(
+        writeAdminLog(accessToken, projectId, {
+          actorUid: callerUid,
+          actorEmail: caller.email,
+          action: actionLabel,
+          targetUids: [targetUid],
+          detail: logDetail,
+        }),
+      );
+    }
     return new Response(
       JSON.stringify({ ok: authDeleted && docDeleted, authDeleted, docDeleted }),
       { headers: { "Content-Type": "application/json" } },
@@ -177,6 +213,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   // a pessoa não consegue nem se autenticar, muito antes de o app chegar
   // a checar qualquer campo.
   const ok = await setAuthDisabled(accessToken, projectId, targetUid, action === "block");
-  if (ok) await updateBlockedFlag(accessToken, projectId, targetUid, action === "block");
+  if (ok) {
+    await updateBlockedFlag(accessToken, projectId, targetUid, action === "block");
+    context.waitUntil(
+      writeAdminLog(accessToken, projectId, {
+        actorUid: callerUid,
+        actorEmail: caller.email,
+        action: actionLabel,
+        targetUids: [targetUid],
+        detail: logDetail,
+      }),
+    );
+  }
   return new Response(JSON.stringify({ ok }), { headers: { "Content-Type": "application/json" } });
 };

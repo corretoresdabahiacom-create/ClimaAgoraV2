@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import type { WeatherData, InmetAlert } from "../types";
+import { apiFetch } from "../lib/api";
 
 interface WeatherState {
   weather: WeatherData | null;
@@ -33,7 +34,7 @@ export function useWeather() {
       forecastDaysRef.current = effectiveDays;
       setState((s) => ({ ...s, loading: true, error: null, forecastDays: effectiveDays }));
       try {
-        const res = await fetch(`/api/weather?lat=${lat}&lon=${lon}&days=${effectiveDays}`);
+        const res = await apiFetch(`/api/weather?lat=${lat}&lon=${lon}&days=${effectiveDays}`);
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
           throw new Error(body.error || `Erro ${res.status} ao buscar clima.`);
@@ -46,7 +47,7 @@ export function useWeather() {
         let alerts: InmetAlert[] = [];
         let alertsAvailable = false;
         try {
-          const alertsRes = await fetch(`/api/alerts?lat=${lat}&lon=${lon}`);
+          const alertsRes = await apiFetch(`/api/alerts?lat=${lat}&lon=${lon}`);
           if (alertsRes.ok) {
             const body = await alertsRes.json();
             alertsAvailable = body.available !== false;
@@ -80,7 +81,7 @@ export function useWeather() {
   const searchCity = useCallback(
     async (query: string) => {
       setState((s) => ({ ...s, loading: true, error: null }));
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/geocode?q=${encodeURIComponent(query)}`,
       );
       if (!res.ok) {

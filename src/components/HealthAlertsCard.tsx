@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Activity } from "lucide-react";
+import { apiFetch } from "../lib/api";
 
 interface DiseaseAlert {
   disease: "dengue" | "zika" | "chikungunya";
@@ -37,7 +38,7 @@ export function HealthAlertsCard({ lat, lon }: { lat: number; lon: number }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/health-alerts?lat=${lat}&lon=${lon}`)
+    apiFetch(`/api/health-alerts?lat=${lat}&lon=${lon}`)
       .then((r) => r.json())
       .then((body) => {
         if (!cancelled) setData(body);
