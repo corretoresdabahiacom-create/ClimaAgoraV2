@@ -11,7 +11,6 @@ import { AlertPreferencesCard, TriggeredAlertsBanner } from "./AlertPreferences"
 import { PushNotificationCard } from "./PushNotificationCard";
 import { PushDisabledReminder } from "./PushDisabledReminder";
 import { WeatherHero } from "./WeatherHero";
-import { RainRadarMapCard } from "./RainRadarMapCard";
 import { InmetSatelliteCard } from "./InmetSatelliteCard";
 import { HourlyForecast } from "./HourlyForecast";
 import { DailyForecast } from "./DailyForecast";
@@ -169,7 +168,6 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
             feelsLike={weather.feelsLike}
           />
           <HourlyForecast hourly={weather.hourly} />
-          <RainRadarMapCard lat={weather.lat} lon={weather.lon} />
           <InmetSatelliteCard />
           <OnThisDayCard lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
           <AlertsPanel alerts={alerts} />
