@@ -1,9 +1,12 @@
 // GET /api/alerts?lat=X&lon=Y
 //
-// Consulta sob demanda dos alertas oficiais do INMET para uma
-// coordenada — a lógica real (geocode -> IBGE -> radarmeteorologico)
-// vive em functions/_shared/inmetAlerts.ts, reaproveitada também pelo
-// verificador periódico de notificações push.
+// Alertas oficiais do INMET para uma coordenada. A lógica (município pelo
+// OpenStreetMap/IBGE, avisos da API do INMET com plano B) vive em
+// functions/_shared/inmetAlerts.ts, a mesma usada pelo envio de push.
+//
+// Resposta: { available, alerts, via }. available=false quando nenhuma
+// fonte respondeu — o app mostra "não foi possível verificar" em vez de
+// fingir que não há alerta.
 
 import { fetchInmetAlertsForCoords } from "../_shared/inmetAlerts";
 
@@ -14,14 +17,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const lat = parseFloat(url.searchParams.get("lat") || "");
   const lon = parseFloat(url.searchParams.get("lon") || "");
 
-  if (isNaN(lat) || isNaN(lon)) {
-    return new Response(JSON.stringify({ alerts: [] }), {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    return new Response(JSON.stringify({ error: "Parâmetros 'lat' e 'lon' inválidos." }), {
+      status: 400,
       headers: { "Content-Type": "application/json" },
     });
   }
 
-  const alerts = await fetchInmetAlertsForCoords(lat, lon);
-  return new Response(JSON.stringify({ alerts }), {
-    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+  const result = await fetchInmetAlertsForCoords(lat, lon);
+  return new Response(JSON.stringify(result), {
+    headers: {
+      "Content-Type": "application/json",
+      // Resultado indisponível não fica em cache: a próxima abertura tenta de novo.
+      "Cache-Control": result.available ? "public, max-age=300" : "no-store",
+    },
   });
 };

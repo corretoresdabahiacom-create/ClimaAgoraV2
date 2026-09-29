@@ -193,7 +193,7 @@ const SECTIONS: GuideSection[] = [
     content: (
       <p>
         Quando ativadas, um alerta oficial novo do INMET para suas cidades favoritas
-        dispara notificação real — verificado a cada 20 minutos. Só avisa sobre
+        dispara notificação real — verificado a cada 30 minutos. Só avisa sobre
         alertas genuinamente novos.
       </p>
     ),

@@ -56,6 +56,8 @@ export interface WeatherData {
   daily: DailyPoint[];
   source: "open-meteo" | "open-meteo+inmet";
   fetchedAt: string; // ISO 8601 — para a UI mostrar "atualizado há X min"
+  uf?: string | null;
+  ibgeCode?: string | null;
 }
 
 export interface NewsItem {
@@ -66,14 +68,15 @@ export interface NewsItem {
 }
 
 export interface InmetAlert {
-  id: number;
+  id: string;
   event: string; // ex: "Chuva Intensa", "Baixa Umidade", "Onda de Calor"
   severity: string; // valores reais do INMET: "Perigo Potencial" | "Perigo" | "Grande Perigo"
   level: number; // 1, 2 ou 3 — usado para estilo visual (mais confiável que o texto)
   description: string;
   instructions?: string;
-  startsAt: string; // ISO 8601
-  endsAt: string; // ISO 8601
+  startsAt: string | null; // ISO 8601 (null se o aviso não trouxer a data)
+  endsAt: string | null;
+  future?: boolean; // começa depois de agora
   source: "INMET";
   sourceUrl?: string;
 }
@@ -92,6 +95,7 @@ export interface FavoriteCity {
   state: string;
   lat: number;
   lon: number;
+  ibgeCode?: string; // código do município (7 dígitos), usado pelos alertas
 }
 
 export interface AppUser {

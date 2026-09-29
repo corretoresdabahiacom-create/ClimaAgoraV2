@@ -3,7 +3,7 @@
 //
 // Envio manual e imediato de notificação push para usuários específicos
 // selecionados pelo admin — diferente de check-and-notify-alerts.ts (que
-// roda sozinho a cada 20min só para alertas reais do INMET), esta rota é
+// roda sozinho a cada 30 min só para alertas reais do INMET), esta rota é
 // disparada sob demanda, para qualquer mensagem que o admin queira mandar.
 
 import { getGoogleAccessToken, getProjectId } from "../_shared/googleAuth";

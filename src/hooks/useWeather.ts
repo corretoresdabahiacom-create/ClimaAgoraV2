@@ -4,6 +4,7 @@ import type { WeatherData, InmetAlert } from "../types";
 interface WeatherState {
   weather: WeatherData | null;
   alerts: InmetAlert[];
+  alertsAvailable: boolean; // false = não foi possível consultar os alertas
   loading: boolean;
   error: string | null;
   locationSource: "gps" | "search" | null;
@@ -15,6 +16,7 @@ export function useWeather() {
   const [state, setState] = useState<WeatherState>({
     weather: null,
     alerts: [],
+    alertsAvailable: true,
     loading: false,
     error: null,
     locationSource: null,
@@ -39,25 +41,25 @@ export function useWeather() {
         const weather: WeatherData = await res.json();
 
         // Alertas são buscados separadamente e nunca bloqueiam a tela de
-        // clima principal — se o INMET falhar, mostramos o clima mesmo
-        // assim e só omitimos a seção de alertas.
+        // clima principal. Se a consulta falhar, o card de alertas diz
+        // que não foi possível verificar — nunca finge que não há alerta.
         let alerts: InmetAlert[] = [];
+        let alertsAvailable = false;
         try {
-          const alertsRes = await fetch(
-            `/api/alerts?lat=${lat}&lon=${lon}`,
-          );
+          const alertsRes = await fetch(`/api/alerts?lat=${lat}&lon=${lon}`);
           if (alertsRes.ok) {
             const body = await alertsRes.json();
-            alerts = body.alerts || [];
+            alertsAvailable = body.available !== false;
+            alerts = Array.isArray(body.alerts) ? body.alerts : [];
           }
         } catch {
-          // Falha silenciosa apenas para alertas — não é crítico o
-          // suficiente para bloquear a tela principal de clima.
+          alertsAvailable = false;
         }
 
         setState({
           weather,
           alerts,
+          alertsAvailable,
           loading: false,
           error: null,
           locationSource: source,

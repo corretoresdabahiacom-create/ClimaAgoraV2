@@ -229,6 +229,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     city: location?.city || "",
     state: location?.state || "",
     country: location?.country || "Brasil",
+    // Sigla e código IBGE do município — o app guarda o código junto com
+    // a cidade favorita, e o envio de alertas usa direto, sem consultar
+    // o mapa de novo.
+    uf: location?.uf ?? null,
+    ibgeCode: location?.ibgeCode ?? null,
     lat,
     lon,
     temp: forecast.current.temperature_2m,

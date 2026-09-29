@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, MapPinOff, ShieldCheck, LogOut, HelpCircle, X } from "lucide-react";
 import { useWeather } from "../hooks/useWeather";
 import { useStreak } from "../hooks/useStreak";
@@ -50,6 +50,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
   const {
     weather,
     alerts,
+    alertsAvailable,
     loading,
     error,
     searchCity,
@@ -63,7 +64,16 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
 
   // Todos leem o MESMO documento do usuário (user.data), já carregado e
   // mantido em tempo real pelo useAuth — nenhuma leitura extra do banco.
-  const { favorites, addFavorite, removeFavorite, maxFavorites } = useFavoriteCities(user.uid, user.data);
+  const { favorites, addFavorite, removeFavorite, attachIbgeCode, maxFavorites } = useFavoriteCities(
+    user.uid,
+    user.data,
+  );
+
+  // Favorito antigo sem o código IBGE: completa quando a cidade dele é
+  // aberta (o envio de alertas usa esse código).
+  useEffect(() => {
+    if (weather?.ibgeCode) attachIbgeCode(weather.lat, weather.lon, weather.ibgeCode);
+  }, [weather?.lat, weather?.lon, weather?.ibgeCode, attachIbgeCode]);
   const { prefs: alertPrefs, triggered: triggeredAlerts, savePreferences } = useAlertPreferences(
     weather ? user.uid : null,
     weather,
@@ -143,6 +153,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
                 state: weather.state,
                 lat: weather.lat,
                 lon: weather.lon,
+                ...(weather.ibgeCode ? { ibgeCode: weather.ibgeCode } : {}),
               })
             }
             onRemove={removeFavorite}
@@ -181,7 +192,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
           <HourlyForecast hourly={weather.hourly} />
           <InmetSatelliteCard />
           <OnThisDayCard lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
-          <AlertsPanel alerts={alerts} />
+          <AlertsPanel alerts={alerts} available={alertsAvailable} />
           <TriggeredAlertsBanner alerts={triggeredAlerts} />
           <SunArcCard sunrise={weather.sunrise} sunset={weather.sunset} lat={weather.lat} lon={weather.lon} />
           <div className="grid grid-cols-2 gap-3 px-5 mt-5">

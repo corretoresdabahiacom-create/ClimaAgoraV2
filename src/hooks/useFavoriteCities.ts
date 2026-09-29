@@ -53,5 +53,26 @@ export function useFavoriteCities(uid: string | null, userData?: Record<string, 
     [uid, favorites],
   );
 
-  return { favorites, loaded, addFavorite, removeFavorite, maxFavorites: MAX_FAVORITES };
+  // Completa o código IBGE de um favorito salvo antes de o app guardar
+  // esse código (só grava se faltar — nada de gravação a cada abertura).
+  const attachIbgeCode = useCallback(
+    async (lat: number, lon: number, ibgeCode: string) => {
+      if (!uid || !/^\d{7}$/.test(ibgeCode)) return;
+      const needs = favorites.some(
+        (f) => !f.ibgeCode && Math.abs(f.lat - lat) < 0.01 && Math.abs(f.lon - lon) < 0.01,
+      );
+      if (!needs) return;
+      const updated = favorites.map((f) =>
+        !f.ibgeCode && Math.abs(f.lat - lat) < 0.01 && Math.abs(f.lon - lon) < 0.01 ? { ...f, ibgeCode } : f,
+      );
+      try {
+        await setDoc(doc(db, "users", uid), { favoriteCities: updated }, { merge: true });
+      } catch {
+        // Tenta de novo na próxima vez que a cidade for aberta.
+      }
+    },
+    [uid, favorites],
+  );
+
+  return { favorites, loaded, addFavorite, removeFavorite, attachIbgeCode, maxFavorites: MAX_FAVORITES };
 }
