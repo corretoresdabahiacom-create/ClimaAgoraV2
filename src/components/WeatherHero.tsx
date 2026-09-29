@@ -1,4 +1,4 @@
-import { Search, RefreshCw } from "lucide-react";
+import { Search, RefreshCw, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { useState } from "react";
 import type { WeatherData } from "../types";
 import { getWeatherCodeInfo } from "../lib/weatherCodes";
@@ -70,6 +70,31 @@ function buildSparklineData(temps: number[], width: number, height: number): Spa
   return { pointsStr, areaStr, minPoint: points[minIdx], maxPoint: points[maxIdx] };
 }
 
+interface TrendSummary {
+  label: string;
+  Icon: typeof TrendingUp;
+  deltaLabel: string;
+}
+
+// Frase em linguagem simples sobre o que vai acontecer, a partir dos
+// mesmos dados reais do gráfico — para quem não quer/consegue ler um
+// mini-gráfico, mas entende "vai esquentar 4° até as 15h".
+function buildTrendSummary(nextHours: { time: string; temp: number }[]): TrendSummary | null {
+  if (nextHours.length < 2) return null;
+  const first = nextHours[0].temp;
+  const last = nextHours[nextHours.length - 1].temp;
+  const delta = Math.round(last - first);
+  const endLabel = hourLabel(nextHours[nextHours.length - 1].time);
+
+  if (delta === 0) {
+    return { label: `Estável até ${endLabel}`, Icon: Minus, deltaLabel: "±0°" };
+  }
+  if (delta > 0) {
+    return { label: `Vai esquentar até ${endLabel}`, Icon: TrendingUp, deltaLabel: `+${delta}°` };
+  }
+  return { label: `Vai esfriar até ${endLabel}`, Icon: TrendingDown, deltaLabel: `${delta}°` };
+}
+
 export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -84,6 +109,7 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
   const temps = nextHours.map((h) => h.temp);
   const sparkline = buildSparklineData(temps, CHART_W, CHART_H);
   const lastHour = nextHours[nextHours.length - 1];
+  const trendSummary = buildTrendSummary(nextHours);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -97,18 +123,18 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
     <div className="px-5 pt-4">
       {searching ? (
         <form onSubmit={handleSubmit} className="animate-fade-in mb-4">
-          <div className="glass rounded-2xl flex items-center gap-2 pl-4 pr-1.5 py-1.5">
-            <Search className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+          <div className="glass rounded-2xl flex items-center gap-2 pl-4 pr-1.5 py-2">
+            <Search className="w-5 h-5 text-[var(--text-secondary)] shrink-0" />
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar cidade (ex: Salvador, BA)"
-              className="bg-transparent outline-none text-sm flex-1 py-1.5 placeholder:text-[var(--text-faint)]"
+              className="bg-transparent outline-none text-base flex-1 py-2 placeholder:text-[var(--text-faint)]"
             />
             <button
               type="submit"
-              className="bg-[var(--clay)] text-white text-xs font-semibold rounded-xl px-3.5 py-2 shrink-0"
+              className="bg-[var(--clay)] text-white text-sm font-semibold rounded-xl px-4 py-2.5 shrink-0"
             >
               Ir
             </button>
@@ -117,9 +143,9 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
       ) : (
         <button
           onClick={() => setSearching(true)}
-          className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] mb-3"
+          className="glass flex items-center gap-2 text-sm font-medium text-[var(--text-secondary)] mb-4 rounded-full px-4 py-2.5 min-h-[44px]"
         >
-          <Search className="w-3 h-3" />
+          <Search className="w-4 h-4 shrink-0" />
           Buscar outra cidade
         </button>
       )}
@@ -151,6 +177,24 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
               <span>Tendência de agora</span>
               <span>Próximas {nextHours.length}h</span>
             </div>
+
+            {trendSummary && (
+              <div className="flex items-center gap-1.5 mb-2">
+                <trendSummary.Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    trendSummary.deltaLabel.startsWith("+")
+                      ? "text-[var(--clay)]"
+                      : trendSummary.deltaLabel.startsWith("-")
+                        ? "text-sky-300"
+                        : "text-[var(--text-faint)]"
+                  }`}
+                />
+                <span className="text-[13px] font-semibold">{trendSummary.label}</span>
+                <span className="text-[13px] text-[var(--text-secondary)]">
+                  ({trendSummary.deltaLabel})
+                </span>
+              </div>
+            )}
 
             <svg
               viewBox={`0 0 ${CHART_W} ${CHART_H + 24}`}

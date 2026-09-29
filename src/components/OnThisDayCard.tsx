@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { History } from "lucide-react";
+import { History, CalendarRange } from "lucide-react";
 import { getWeatherCodeInfo } from "../lib/weatherCodes";
+import { PeriodComparison } from "./PeriodComparison";
 
 interface OnThisDay {
   available: boolean;
@@ -14,6 +15,7 @@ interface OnThisDay {
 
 export function OnThisDayCard({ lat, lon, isAdmin }: { lat: number; lon: number; isAdmin?: boolean }) {
   const [data, setData] = useState<OnThisDay | null>(null);
+  const [comparing, setComparing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +60,20 @@ export function OnThisDayCard({ lat, lon, isAdmin }: { lat: number; lon: number;
         <p className="text-[10px] text-white/45 mt-3">
           Dado histórico real{isAdmin && " · Open-Meteo (ERA5)"}
         </p>
+
+        <button
+          onClick={() => setComparing((c) => !c)}
+          className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-300 mt-3"
+        >
+          <CalendarRange className="w-3.5 h-3.5" />
+          Comparar outras datas
+        </button>
+
+        {comparing && (
+          <div className="self-stretch">
+            <PeriodComparison lat={lat} lon={lon} isAdmin={isAdmin} />
+          </div>
+        )}
       </div>
     </div>
   );

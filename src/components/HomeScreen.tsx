@@ -11,6 +11,7 @@ import { AlertPreferencesCard, TriggeredAlertsBanner } from "./AlertPreferences"
 import { PushNotificationCard } from "./PushNotificationCard";
 import { PushDisabledReminder } from "./PushDisabledReminder";
 import { WeatherHero } from "./WeatherHero";
+import { RainRadarMapCard } from "./RainRadarMapCard";
 import { HourlyForecast } from "./HourlyForecast";
 import { DailyForecast } from "./DailyForecast";
 import { AlertsPanel } from "./AlertsPanel";
@@ -159,6 +160,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
       {weather && (
         <div className="relative animate-fade-in">
           <WeatherHero weather={weather} onSearch={searchCity} isAdmin={user.role === "admin"} />
+          <RainRadarMapCard lat={weather.lat} lon={weather.lon} />
           <WeatherDetailsGrid
             precipitation={weather.precipitation}
             visibility={weather.visibility}
