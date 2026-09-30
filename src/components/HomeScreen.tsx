@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, MapPinOff, ShieldCheck, LogOut, HelpCircle, X } from "lucide-react";
+import { Loader2, MapPinOff, ShieldCheck, LogOut, HelpCircle, X, UserRound } from "lucide-react";
 import { useWeather } from "../hooks/useWeather";
 import { useStreak } from "../hooks/useStreak";
 import { useAchievements } from "../hooks/useAchievements";
@@ -39,6 +39,8 @@ import { HelpGuideModal } from "./HelpGuideModal";
 import { useTheme } from "../hooks/useTheme";
 import { getWeatherCodeInfo } from "../lib/weatherCodes";
 import { CitySearchResults } from "./CitySearchResults";
+import { SourcesFooter } from "./SourcesFooter";
+import { AccountModal } from "./AccountModal";
 import { signOut } from "../lib/firebase";
 import type { AppUser } from "../types";
 
@@ -93,6 +95,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
   const codeInfo = weather ? getWeatherCodeInfo(weather.weatherCode) : null;
   const { theme, setTheme } = useTheme();
   const [showHelp, setShowHelp] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
   // Comparação de períodos aberta a partir dos cards de UV / Qualidade do
   // Ar (que ficam lado a lado, em meia largura): o painel abre embaixo
   // dos dois, na largura inteira, para os gráficos caberem.
@@ -111,6 +114,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
     <div className="relative min-h-dvh flex flex-col" style={{ background: "var(--bg)" }}>
       <AchievementToast achievementId={justUnlocked} onDismiss={dismissJustUnlocked} />
       {showHelp && <HelpGuideModal onClose={() => setShowHelp(false)} />}
+      {showAccount && <AccountModal isAdmin={user.role === "admin"} onClose={() => setShowAccount(false)} />}
       <div className="w-full max-w-md sm:max-w-2xl md:max-w-4xl mx-auto flex flex-col flex-1 pb-6">
         <div
           className="relative flex items-center justify-between gap-1.5 flex-wrap px-6 shrink-0"
@@ -138,6 +142,13 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
                 <ShieldCheck className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
               </button>
             )}
+            <button
+              onClick={() => setShowAccount(true)}
+              className="glass rounded-full p-1.5 sm:p-2.5 shrink-0"
+              aria-label="Minha conta"
+            >
+              <UserRound className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
+            </button>
             <button onClick={() => signOut()} className="glass rounded-full p-1.5 sm:p-2.5 shrink-0" aria-label="Sair">
               <LogOut className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </button>
@@ -184,6 +195,9 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
           <SearchOnlyBar onSearch={searchCity} busy={searchBusy} />
           <div className="w-full max-w-xs text-left">
             <CitySearchResults results={searchResults} error={searchError} onChoose={chooseSearchResult} onClose={clearSearch} />
+          </div>
+          <div className="w-full max-w-md text-left">
+            <SourcesFooter />
           </div>
         </div>
       )}
@@ -272,6 +286,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
           <PushNotificationCard status={pushStatus} onEnable={enablePush} onDisable={disablePush} />
           <NewsPanel city={weather.city} state={weather.state} />
           <AdCarousel />
+          <SourcesFooter />
         </div>
       )}
       </div>

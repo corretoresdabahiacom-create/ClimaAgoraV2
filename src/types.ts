@@ -123,7 +123,9 @@ export interface Broadcast {
   targetUids?: string[] | null;
 }
 
-export const TERMS_VERSION = "2026-08-6";
+// Mudou a versão = todo mundo lê e aceita de novo na próxima abertura.
+// 2026-09-30: dados por empresa, localização dos favoritos, exclusão de conta.
+export const TERMS_VERSION = "2026-09-30";
 
 export interface Advertisement {
   id: string;

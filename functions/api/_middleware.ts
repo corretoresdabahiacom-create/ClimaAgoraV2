@@ -8,6 +8,8 @@
 // 2. Cada conta tem um limite de consultas por minuto (o app normal usa
 //    bem menos); acima disso, resposta 429 por alguns segundos.
 //
+// 3. Conta de e-mail e senha precisa ter o e-mail confirmado.
+//
 // Exceção: o verificador de alertas (/api/check-and-notify-alerts), que é
 // chamado pelo agendador com o segredo próprio.
 
@@ -19,9 +21,10 @@ interface Env {
 }
 
 const OPEN_PATHS = new Set(["/api/check-and-notify-alerts"]);
+const EMAIL_NOT_REQUIRED = new Set(["/api/delete-account"]);
 
-function jsonError(status: number, error: string, extra: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify({ error }), {
+function jsonError(status: number, error: string, extra: Record<string, string> = {}, code?: string): Response {
+  return new Response(JSON.stringify(code ? { error, code } : { error }), {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra },
   });
@@ -40,6 +43,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     : null;
   if (!user) {
     return jsonError(401, "Sessão expirada ou ausente. Entre de novo no app.");
+  }
+
+  // Conta de e-mail e senha só usa o app depois de confirmar o e-mail
+  // (evita contas em massa com e-mails falsos). Excluir a própria conta
+  // continua liberado — inclusive para quem digitou o e-mail errado.
+  if (user.provider === "password" && !user.emailVerified && !EMAIL_NOT_REQUIRED.has(pathname)) {
+    return jsonError(401, "Confirme seu e-mail para usar o app.", {}, "email_not_verified");
   }
 
   const limit = takeRequest(user.uid);

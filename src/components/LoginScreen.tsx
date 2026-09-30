@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CloudSun, Mail, Lock, Loader2 } from "lucide-react";
 import {
   auth,
@@ -8,11 +8,23 @@ import {
   sendPasswordResetEmail,
   googleProvider,
 } from "../lib/firebase";
+import { sendVerificationEmail } from "../lib/emailVerification";
+import { clearDeletedNotice, deletedNotice as readDeletedNotice } from "../lib/accountDeletion";
+
+// Senha nova: no mínimo 8 caracteres (antes 6). Quem já tem senha de 6 ou
+// 7 continua entrando; o Firebase (política de senha no console) pode
+// pedir a troca.
+const MIN_PASSWORD = 8;
 
 const ERROR_MESSAGES: Record<string, string> = {
   "auth/invalid-credential": "E-mail ou senha incorretos.",
   "auth/email-already-in-use": "Este e-mail já está cadastrado. Tente entrar.",
-  "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.",
+  "auth/weak-password": "A senha precisa ter pelo menos 8 caracteres.",
+  "auth/password-does-not-meet-requirements":
+    "Sua senha precisa ter pelo menos 8 caracteres. Se ela é antiga e mais curta, use \"Esqueci minha senha\" para criar uma nova.",
+  "auth/user-disabled":
+    "Esta conta foi bloqueada pela administração do ClimaAgora. Se acha que é um engano, escreva para admmeuarmazem@gmail.com.",
+  "auth/network-request-failed": "Sem conexão. Verifique a internet e tente de novo.",
   "auth/invalid-email": "Digite um e-mail válido.",
   "auth/popup-closed-by-user": "Login com Google cancelado.",
   "auth/user-not-found": "Não encontramos uma conta com esse e-mail.",
@@ -31,6 +43,16 @@ export function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [deletedNotice, setDeletedNotice] = useState<"done" | "partial" | null>(null);
+
+  // Acabou de excluir a própria conta: confirma na tela de entrada.
+  useEffect(() => {
+    const notice = readDeletedNotice();
+    if (!notice) return;
+    setDeletedNotice(notice);
+    const id = setTimeout(clearDeletedNotice, 15_000);
+    return () => clearTimeout(id);
+  }, []);
 
   async function handleForgotPassword() {
     setError(null);
@@ -52,13 +74,23 @@ export function LoginScreen() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
     setError(null);
+    setDeletedNotice(null);
+    clearDeletedNotice();
+    if (mode === "signup" && password.length < MIN_PASSWORD) {
+      setError(`A senha precisa ter pelo menos ${MIN_PASSWORD} caracteres.`);
+      return;
+    }
+    setLoading(true);
     try {
       if (mode === "signin") {
         await signInWithEmailAndPassword(auth, email, password);
       } else {
-        await createUserWithEmailAndPassword(auth, email, password);
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        // Link de confirmação. Se o envio falhar, a tela "Confirme seu
+        // e-mail" mostra o botão "Enviar link de confirmação" (não afirma
+        // que enviou).
+        await sendVerificationEmail(cred.user).catch(() => {});
       }
     } catch (err: any) {
       setError(friendlyError(err?.code || ""));
@@ -129,8 +161,9 @@ export function LoginScreen() {
             <input
               type="password"
               required
-              minLength={6}
-              placeholder="Senha"
+              minLength={mode === "signup" ? MIN_PASSWORD : 6}
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              placeholder={mode === "signup" ? `Senha (mínimo ${MIN_PASSWORD} caracteres)` : "Senha"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="bg-transparent outline-none text-sm flex-1 placeholder:text-white/58"
@@ -148,6 +181,18 @@ export function LoginScreen() {
             </button>
           )}
 
+          {deletedNotice === "done" && (
+            <p role="status" className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
+              Sua conta e os seus dados foram excluídos.
+            </p>
+          )}
+          {deletedNotice === "partial" && (
+            <p role="alert" className="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+              Seus dados foram apagados, mas a exclusão do login não terminou. Entre de novo e toque
+              outra vez em "Excluir minha conta".
+            </p>
+          )}
+
           {resetSent && (
             <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
               Link de redefinição enviado para {email}. Confira sua caixa de
@@ -156,7 +201,7 @@ export function LoginScreen() {
           )}
 
           {error && (
-            <p className="text-xs text-red-300 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+            <p role="alert" className="text-xs text-red-300 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
               {error}
             </p>
           )}

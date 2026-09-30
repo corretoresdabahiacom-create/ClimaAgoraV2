@@ -256,7 +256,7 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
             )}
 
             <p className="text-[10px] text-white/45">
-              Dado histórico e previsão real{isAdmin && " · Open-Meteo (ERA5)"}
+              Dado histórico (ERA5/Copernicus) e previsão · Open-Meteo
             </p>
           </div>
         )}

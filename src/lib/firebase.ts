@@ -10,6 +10,11 @@ import {
   signOut as firebaseSignOut,
   getIdToken,
   connectAuthEmulator,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  sendEmailVerification,
+  reload,
   type User,
 } from "firebase/auth";
 import {
@@ -77,6 +82,11 @@ export {
   sendPasswordResetEmail,
   getIdToken,
   googleProvider,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  sendEmailVerification,
+  reload,
   doc,
   getDoc,
   getDocs,

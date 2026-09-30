@@ -130,7 +130,7 @@ export function WeatherHero({
 
         <div className="flex items-center gap-1 text-[10.5px] text-[var(--text-faint)] mt-3">
           <RefreshCw className="w-3 h-3" />
-          Atualizado {timeAgo(weather.fetchedAt)}{isAdmin && ` · ${sourceLabel}`}
+          Atualizado {timeAgo(weather.fetchedAt)} · {sourceLabel}
         </div>
       </div>
     </div>

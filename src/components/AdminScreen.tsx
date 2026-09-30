@@ -151,6 +151,7 @@ const ACTION_LABELS: Record<string, string> = {
   "anuncio-ativar": "ativou anúncio",
   "anuncio-desativar": "desativou anúncio",
   "anuncio-excluir": "excluiu anúncio",
+  "conta-excluida-pelo-titular": "conta excluída pelo próprio usuário",
 };
 
 function toLogRow(d: Record<string, any>): AdminLogRow {

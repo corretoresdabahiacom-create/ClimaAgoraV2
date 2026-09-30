@@ -14,6 +14,13 @@ export const DEFAULT_PROJECT_ID = "climaagora-v2-completo";
 export interface VerifiedUser {
   uid: string;
   email: string | null;
+  // Quando a pessoa digitou a senha / entrou com o Google pela última vez
+  // (segundos). Ações sensíveis, como excluir a conta, exigem que seja
+  // recente.
+  authTime: number | null;
+  emailVerified: boolean;
+  // Forma de entrada deste login: "password", "google.com"...
+  provider: string | null;
 }
 
 let jwksCache: { expiresAt: number; loadedAt: number; keys: Map<string, CryptoKey> } | null = null;
@@ -105,7 +112,13 @@ export async function verifyFirebaseIdToken(
       new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
     );
     if (!ok) return null;
-    return { uid: payload.sub, email: typeof payload.email === "string" ? payload.email : null };
+    return {
+      uid: payload.sub,
+      email: typeof payload.email === "string" ? payload.email : null,
+      authTime: typeof payload.auth_time === "number" ? payload.auth_time : null,
+      emailVerified: payload.email_verified === true,
+      provider: typeof payload.firebase?.sign_in_provider === "string" ? payload.firebase.sign_in_provider : null,
+    };
   } catch {
     return null;
   }

@@ -61,7 +61,7 @@ export function OnThisDayCard({ lat, lon, isAdmin }: { lat: number; lon: number;
         </p>
 
         <p className="text-[10px] text-white/45 mt-3">
-          Dado histórico real{isAdmin && " · Open-Meteo (ERA5)"}
+          Dado histórico (ERA5/Copernicus) · Open-Meteo
         </p>
 
         <button

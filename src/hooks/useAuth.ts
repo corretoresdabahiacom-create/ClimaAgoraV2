@@ -10,6 +10,7 @@ import {
   type User,
 } from "../lib/firebase";
 import type { AppUser } from "../types";
+import { isDeletingAccount } from "../lib/accountDeletion";
 
 interface AuthState {
   firebaseUser: User | null;
@@ -83,6 +84,9 @@ export function useAuth(): AuthState & { retry: () => void } {
       unsubDoc = onSnapshot(
         userRef,
         (docSnap) => {
+          // Conta sendo excluída pela própria pessoa: o documento some um
+          // instante antes do logout — não mostra os Termos nesse meio-tempo.
+          if (!docSnap.exists() && isDeletingAccount()) return;
           const data = docSnap.data() ?? {};
           setAppUser({
             uid: user.uid,

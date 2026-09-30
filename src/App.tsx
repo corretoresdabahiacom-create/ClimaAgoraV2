@@ -7,6 +7,8 @@ import { TermsScreen } from "./components/TermsScreen";
 import { HomeScreen } from "./components/HomeScreen";
 import { AdminScreen } from "./components/AdminScreen";
 import { SuspendedScreen } from "./components/SuspendedScreen";
+import { VerifyEmailScreen } from "./components/VerifyEmailScreen";
+import { needsEmailVerification } from "./lib/emailVerification";
 import { TERMS_VERSION } from "./types";
 import { startForegroundPush } from "./lib/foregroundPush";
 import { signOut } from "./lib/firebase";
@@ -14,6 +16,9 @@ import { signOut } from "./lib/firebase";
 export default function App() {
   const { firebaseUser, appUser, loading, error, retry } = useAuth();
   const [view, setView] = useState<"home" | "admin">("home");
+  // Muda quando a pessoa confirma o e-mail (o objeto do usuário é o mesmo;
+  // só o campo emailVerified muda), para a tela ser redesenhada.
+  const [, setVerifiedTick] = useState(0);
 
   useHeartbeat(appUser?.termsAcceptedAt ? appUser.uid : null);
 
@@ -71,6 +76,11 @@ export default function App() {
   // mesmo que seja tecnicamente um admin.
   if (appUser.suspended) {
     return <SuspendedScreen email={appUser.email} />;
+  }
+
+  // Conta nova de e-mail e senha: confirma o e-mail antes de tudo.
+  if (needsEmailVerification(firebaseUser)) {
+    return <VerifyEmailScreen onVerified={() => setVerifiedTick((n) => n + 1)} />;
   }
 
   if (!appUser.termsAcceptedAt || appUser.termsVersion !== TERMS_VERSION) {

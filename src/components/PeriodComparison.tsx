@@ -429,8 +429,7 @@ export function PeriodComparison({
       )}
 
       <p className="text-[10px] text-white/40">
-        Toque numa barra para ver os dias daquele mês. {def.sourceNote}
-        {isAdmin && " · Open-Meteo"}.
+        Toque numa barra para ver os dias daquele mês. {def.sourceNote} · Open-Meteo.
       </p>
     </div>
   );

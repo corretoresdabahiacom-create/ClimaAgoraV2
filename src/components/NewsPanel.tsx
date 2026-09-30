@@ -95,7 +95,13 @@ export function NewsPanel({ city, state }: { city: string; state: string }) {
           </button>
         )}
 
-        <p className="text-[10px] text-white/60 mt-3">Notícias reais via Google News.</p>
+        <p className="text-[10px] text-white/60 mt-3">
+          Notícias via{" "}
+          <a href="https://newsdata.io/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+            NewsData.io
+          </a>
+          .
+        </p>
       </div>
     </div>
   );
