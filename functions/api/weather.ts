@@ -9,7 +9,7 @@
 import { locate } from "../_shared/location";
 import { fetchInmetForecast, type InmetDaySummary } from "../_shared/inmetForecast";
 import { getGoogleAccessToken, getProjectId } from "../_shared/googleAuth";
-import { recordSourceStatus } from "../_shared/systemStatus";
+import { recordSourceStatus, shouldCheckSourceStatus } from "../_shared/systemStatus";
 
 interface Env {
   FIREBASE_SERVICE_ACCOUNT_JSON?: string;
@@ -51,6 +51,8 @@ async function recordStatus(
   isUp: boolean,
 ): Promise<void> {
   if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) return;
+  // Mesmo status conferido há menos de 5 min: nada a fazer.
+  if (!shouldCheckSourceStatus(source, isUp)) return;
   try {
     const projectId = getProjectId(env.FIREBASE_SERVICE_ACCOUNT_JSON);
     const accessToken = await getGoogleAccessToken(env.FIREBASE_SERVICE_ACCOUNT_JSON, [
@@ -165,7 +167,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       currentHourIndex = i;
     }
   });
-  const currentUv = forecast.hourly?.uv_index?.[currentHourIndex] ?? 0;
+  // Sem dado na fonte = null (a tela mostra "—"), nunca 0: UV 0 ou 0% de
+  // chuva são informações reais e diferentes de "não sei".
+  const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const currentUv = num(forecast.hourly?.uv_index?.[currentHourIndex]);
 
   const hourly = (forecast.hourly?.time || [])
     .slice(currentHourIndex)
@@ -174,7 +179,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       // Temperatura do "Agora" também alinhada ao current.temperature_2m
       // (mesmo raciocínio do weatherCode acima).
       temp: i === 0 ? forecast.current.temperature_2m : forecast.hourly.temperature_2m[currentHourIndex + i],
-      precipitationProbability: forecast.hourly.precipitation_probability[currentHourIndex + i] ?? 0,
+      precipitationProbability: num(forecast.hourly.precipitation_probability?.[currentHourIndex + i]),
       // O primeiro item ("Agora") usa o MESMO weatherCode do card
       // principal (current.weather_code), não o da hora do array
       // horário — os dois representam o instante presente, e o
@@ -190,8 +195,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     date,
     tempMax: forecast.daily.temperature_2m_max[i],
     tempMin: forecast.daily.temperature_2m_min[i],
-    precipitationProbability: forecast.daily.precipitation_probability_max?.[i] ?? 0,
-    precipitationSum: forecast.daily.precipitation_sum?.[i] ?? 0,
+    precipitationProbability: num(forecast.daily.precipitation_probability_max?.[i]),
+    precipitationSum: num(forecast.daily.precipitation_sum?.[i]),
     weatherCode: forecast.daily.weather_code[i],
     source: "open-meteo" as "inmet" | "open-meteo",
   }));
@@ -246,8 +251,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     // varia com a altitude local e tornaria "alta/baixa" incorreto para
     // cidades com elevação (ex: Alagoinhas, ~150m).
     pressure: forecast.current.pressure_msl,
-    precipitation: forecast.current.precipitation ?? 0,
-    visibility: forecast.current.visibility ?? null,
+    precipitation: num(forecast.current.precipitation),
+    visibility: num(forecast.current.visibility),
     uvIndex: currentUv,
     weatherCode: forecast.current.weather_code,
     isDay: forecast.current.is_day === 1,
@@ -262,7 +267,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     fetchedAt: new Date().toISOString(),
   };
 
+  // "private": a rota exige login; só o navegador de quem pediu guarda.
   return new Response(JSON.stringify(weatherData), {
-    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "private, max-age=300" },
   });
 };

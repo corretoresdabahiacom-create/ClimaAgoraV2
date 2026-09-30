@@ -21,6 +21,8 @@
 // Nunca inventa: dia sem valor vem com value=null e source="unavailable"
 // — o app mostra barra cinza "sem dado", nunca zero.
 
+import { cityToday } from "../_shared/localDate";
+
 interface Env {}
 
 type Metric = "uv" | "aqi";
@@ -138,7 +140,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   // Recorta o pedido ao que a API aceita; o resto do intervalo fica
   // "sem dado" em vez de dar erro para o intervalo inteiro.
-  const today = toDateStr(new Date());
+  // "Hoje" na cidade (localDate.ts), não no relógio UTC do servidor.
+  const today = cityToday(url.searchParams);
   const lim = LIMITS[metric];
   const maxDate = toDateStr(new Date(Date.parse(today + "T00:00:00Z") + lim.maxAheadDays * DAY_MS));
   const qStart = start < lim.minDate ? lim.minDate : start;

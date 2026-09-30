@@ -5,6 +5,22 @@ import { removeFcmTokens, sendFcm } from "./fcm";
 // MUDA de "no ar" para "fora do ar" (nunca notifica repetidamente a
 // cada falha isolada da mesma queda, só na transição).
 
+// Último status conhecido de cada fonte, na memória desta instância, por
+// 5 min. Antes TODA consulta de clima lia o documento no Firestore (2
+// leituras por abertura do app); agora, se o status não mudou e foi
+// conferido há pouco, nem pede token nem lê o banco.
+const MEMORY_MS = 5 * 60_000;
+const lastKnown = new Map<string, { isUp: boolean; at: number }>();
+
+export function shouldCheckSourceStatus(source: string, isUp: boolean, now = Date.now()): boolean {
+  const k = lastKnown.get(source);
+  return !k || k.isUp !== isUp || now - k.at >= MEMORY_MS;
+}
+
+function remember(source: string, isUp: boolean) {
+  lastKnown.set(source, { isUp, at: Date.now() });
+}
+
 function parseFirestoreValue(value: any): any {
   if (value == null) return null;
   if ("stringValue" in value) return value.stringValue;
@@ -89,10 +105,15 @@ export async function recordSourceStatus(
   source: "inmet" | "open-meteo",
   isUp: boolean,
 ): Promise<void> {
+  if (!shouldCheckSourceStatus(source, isUp)) return;
   const previous = await getCurrentStatus(accessToken, projectId, source);
-  if (previous === isUp) return; // sem mudança -> nada a fazer, evita ruído
+  if (previous === isUp) {
+    remember(source, isUp);
+    return; // sem mudança -> nada a fazer, evita ruído
+  }
 
   await writeStatus(accessToken, projectId, source, isUp);
+  remember(source, isUp);
 
   // Só notifica na transição de "no ar" para "fora do ar" (evita
   // avisar toda vez que ela volta, e principalmente evita notificar de

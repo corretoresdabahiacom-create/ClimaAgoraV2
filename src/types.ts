@@ -5,7 +5,7 @@
 export interface HourlyPoint {
   time: string; // ISO 8601
   temp: number;
-  precipitationProbability: number;
+  precipitationProbability: number | null; // null = a fonte não informou
   weatherCode: number;
 }
 
@@ -13,8 +13,8 @@ export interface DailyPoint {
   date: string; // YYYY-MM-DD
   tempMax: number;
   tempMin: number;
-  precipitationProbability: number;
-  precipitationSum: number; // mm previstos para o dia
+  precipitationProbability: number | null; // null = a fonte não informou
+  precipitationSum: number | null; // mm previstos para o dia
   weatherCode: number;
   source: "inmet" | "open-meteo";
 }
@@ -44,9 +44,9 @@ export interface WeatherData {
   windSpeed: number;
   windDirection: number;
   pressure: number;
-  precipitation: number; // mm na última hora
+  precipitation: number | null; // mm na última hora
   visibility: number | null; // metros
-  uvIndex: number;
+  uvIndex: number | null;
   weatherCode: number;
   isDay: boolean;
   sunrise: string | null; // ISO 8601, horário local
@@ -84,7 +84,9 @@ export interface InmetAlert {
 export type GeocodeResult = {
   city: string;
   state: string;
+  uf?: string | null;
   country: string;
+  countryCode?: string;
   lat: number;
   lon: number;
 };

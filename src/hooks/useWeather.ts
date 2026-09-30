@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
-import type { WeatherData, InmetAlert } from "../types";
+import type { WeatherData, InmetAlert, GeocodeResult } from "../types";
 import { apiFetch } from "../lib/api";
+import { setCityToday } from "../lib/cityDate";
 
 interface WeatherState {
   weather: WeatherData | null;
@@ -11,6 +12,12 @@ interface WeatherState {
   locationSource: "gps" | "search" | null;
   forecastDays: number;
   needsLocationConsent: boolean;
+  // Busca de cidade: opções para a pessoa escolher (null = nenhuma lista
+  // aberta), busca em andamento e erro da busca (mostrado junto do campo,
+  // sem apagar o clima que já está na tela).
+  searchResults: GeocodeResult[] | null;
+  searchBusy: boolean;
+  searchError: string | null;
 }
 
 export function useWeather() {
@@ -23,6 +30,9 @@ export function useWeather() {
     locationSource: null,
     forecastDays: 7,
     needsLocationConsent: true,
+    searchResults: null,
+    searchBusy: false,
+    searchError: null,
   });
   const lastCoordsRef = useRef<{ lat: number; lon: number } | null>(null);
   const forecastDaysRef = useRef(7);
@@ -40,6 +50,7 @@ export function useWeather() {
           throw new Error(body.error || `Erro ${res.status} ao buscar clima.`);
         }
         const weather: WeatherData = await res.json();
+        setCityToday(weather.daily?.[0]?.date);
 
         // Alertas são buscados separadamente e nunca bloqueiam a tela de
         // clima principal. Se a consulta falhar, o card de alertas diz
@@ -47,7 +58,11 @@ export function useWeather() {
         let alerts: InmetAlert[] = [];
         let alertsAvailable = false;
         try {
-          const alertsRes = await apiFetch(`/api/alerts?lat=${lat}&lon=${lon}`);
+          // UF + código IBGE já descobertos pelo /api/weather: o servidor
+          // não precisa consultar o mapa de novo.
+          const hint =
+            weather.uf && weather.ibgeCode ? `&uf=${weather.uf}&ibge=${weather.ibgeCode}` : "";
+          const alertsRes = await apiFetch(`/api/alerts?lat=${lat}&lon=${lon}${hint}`);
           if (alertsRes.ok) {
             const body = await alertsRes.json();
             alertsAvailable = body.available !== false;
@@ -57,7 +72,8 @@ export function useWeather() {
           alertsAvailable = false;
         }
 
-        setState({
+        setState((s) => ({
+          ...s,
           weather,
           alerts,
           alertsAvailable,
@@ -66,37 +82,67 @@ export function useWeather() {
           locationSource: source,
           forecastDays: effectiveDays,
           needsLocationConsent: false,
-        });
+          searchResults: null,
+          searchBusy: false,
+          searchError: null,
+        }));
       } catch (err: any) {
+        const message = err?.message || "Não foi possível carregar o clima.";
         setState((s) => ({
           ...s,
           loading: false,
-          error: err?.message || "Não foi possível carregar o clima.",
+          error: message,
+          searchBusy: false,
+          // Veio de uma busca: o erro aparece junto do campo de busca
+          // (senão ficava invisível com o clima anterior na tela).
+          searchError: source === "search" ? message : s.searchError,
         }));
       }
     },
     [],
   );
 
+  // Busca: até 5 opções (Brasil primeiro). Uma só opção -> abre direto;
+  // várias -> a pessoa escolhe (chooseSearchResult).
   const searchCity = useCallback(
     async (query: string) => {
-      setState((s) => ({ ...s, loading: true, error: null }));
-      const res = await apiFetch(
-        `/api/geocode?q=${encodeURIComponent(query)}`,
-      );
-      if (!res.ok) {
-        setState((s) => ({
-          ...s,
-          loading: false,
-          error: "Cidade não encontrada. Tente outro nome.",
-        }));
-        return;
+      setState((s) => ({ ...s, searchBusy: true, searchError: null, searchResults: null }));
+      try {
+        const res = await apiFetch(`/api/geocode?q=${encodeURIComponent(query)}`);
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setState((s) => ({
+            ...s,
+            searchBusy: false,
+            searchError:
+              res.status === 404 ? "Cidade não encontrada. Confira o nome ou use \"Cidade, UF\"." : body.error || "Não foi possível buscar agora.",
+          }));
+          return;
+        }
+        const results: GeocodeResult[] = Array.isArray(body.results) ? body.results : [body];
+        if (results.length === 1) {
+          await fetchByCoords(results[0].lat, results[0].lon, "search");
+          return;
+        }
+        setState((s) => ({ ...s, searchBusy: false, searchResults: results }));
+      } catch {
+        setState((s) => ({ ...s, searchBusy: false, searchError: "Sem conexão para buscar a cidade." }));
       }
-      const loc = await res.json();
-      await fetchByCoords(loc.lat, loc.lon, "search");
     },
     [fetchByCoords],
   );
+
+  const chooseSearchResult = useCallback(
+    (r: GeocodeResult) => {
+      setState((s) => ({ ...s, searchResults: null, searchError: null }));
+      fetchByCoords(r.lat, r.lon, "search");
+    },
+    [fetchByCoords],
+  );
+
+  const clearSearch = useCallback(() => {
+    setState((s) => ({ ...s, searchResults: null, searchError: null, searchBusy: false }));
+  }, []);
 
   const changeForecastDays = useCallback(
     (days: number) => {
@@ -173,6 +219,8 @@ export function useWeather() {
   return {
     ...state,
     searchCity,
+    chooseSearchResult,
+    clearSearch,
     refetch: fetchByCoords,
     changeForecastDays,
     requestLocation,

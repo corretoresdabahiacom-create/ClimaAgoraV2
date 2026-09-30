@@ -1,7 +1,11 @@
 import { CloudRain, Eye, Droplets, Gauge, Thermometer } from "lucide-react";
 
+// Todos estes valores vêm do MODELO meteorológico do Open-Meteo (não de
+// um pluviômetro ou estação na cidade). As explicações ficam no Guia de
+// ajuda (HelpGuideModal). Valor que a fonte não mandou aparece como "—".
+
 interface Props {
-  precipitation: number;
+  precipitation: number | null;
   visibility: number | null;
   humidity: number;
   pressure: number;
@@ -20,77 +24,32 @@ export function WeatherDetailsGrid({ precipitation, visibility, humidity, pressu
     {
       icon: CloudRain,
       label: "Precipitação",
-      value: `${precipitation.toFixed(1)} mm`,
-      sub: "última hora",
-      info: (
-        <>
-          <p>
-            Volume real de chuva medido na última hora, em milímetros — 1mm equivale a
-            1 litro de água por m².
-          </p>
-          <p>Fonte: Open-Meteo, modelo meteorológico atualizado a cada hora.</p>
-        </>
-      ),
+      value: precipitation != null ? `${precipitation.toFixed(1)} mm` : "—",
+      sub: "última hora (modelo)",
     },
     {
       icon: Eye,
       label: "Visibilidade",
       value: formatVisibility(visibility),
-      sub: visibility != null && visibility >= 10000 ? "ótima" : "reduzida",
-      info: (
-        <>
-          <p>
-            Distância máxima real na qual um objeto ainda pode ser identificado a olho
-            nu, calculada a partir de umidade, neblina e partículas na atmosfera agora.
-          </p>
-          <p>Fonte: Open-Meteo.</p>
-        </>
-      ),
+      sub: visibility == null ? "sem dado" : visibility >= 10000 ? "ótima" : "reduzida",
     },
     {
       icon: Droplets,
       label: "Umidade",
       value: `${Math.round(humidity)}%`,
       sub: humidity >= 70 ? "alta" : humidity <= 30 ? "baixa" : "confortável",
-      info: (
-        <>
-          <p>Umidade relativa do ar agora — porcentagem de vapor d'água em relação ao
-            máximo que o ar poderia reter nessa temperatura.</p>
-          <p>Fonte: Open-Meteo, medição real a 2 metros de altura.</p>
-        </>
-      ),
     },
     {
       icon: Gauge,
       label: "Pressão",
       value: `${Math.round(pressure)} hPa`,
       sub: pressure >= 1013 ? "alta" : "baixa",
-      info: (
-        <>
-          <p>
-            Pressão atmosférica real ao nível da superfície, em hectopascal (hPa). A
-            média global ao nível do mar é 1013 hPa — valores mais baixos costumam
-            indicar aproximação de mau tempo.
-          </p>
-          <p>Fonte: Open-Meteo.</p>
-        </>
-      ),
     },
     {
       icon: Thermometer,
       label: "Sensação",
       value: `${Math.round(feelsLike)}°`,
       sub: "térmica",
-      info: (
-        <>
-          <p>
-            Temperatura que o corpo humano realmente percebe, calculada combinando
-            temperatura do ar, umidade e vento — pode ser bem diferente da temperatura
-            "seca" mostrada no topo da tela.
-          </p>
-          <p>Fonte: Open-Meteo.</p>
-        </>
-      ),
     },
   ];
 

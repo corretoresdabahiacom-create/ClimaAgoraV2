@@ -22,13 +22,18 @@ export interface TriggeredAlert {
 // verdade ultrapassa o que a própria pessoa configurou.
 export function checkThresholds(
   prefs: AlertPreferences,
-  weather: { uvIndex: number; feelsLike: number; temp: number; hourly: { precipitationProbability: number }[] },
+  weather: { uvIndex: number | null; feelsLike: number; temp: number; hourly: { precipitationProbability: number | null }[] },
 ): TriggeredAlert[] {
   const triggered: TriggeredAlert[] = [];
 
   if (prefs.rainProbabilityThreshold != null) {
-    const maxPop3h = Math.max(0, ...weather.hourly.slice(0, 3).map((h) => h.precipitationProbability));
-    if (maxPop3h >= prefs.rainProbabilityThreshold) {
+    // Horas sem dado não contam (nem como 0% nem como chuva).
+    const pops = weather.hourly
+      .slice(0, 3)
+      .map((h) => h.precipitationProbability)
+      .filter((v): v is number => v != null);
+    const maxPop3h = pops.length ? Math.max(...pops) : null;
+    if (maxPop3h != null && maxPop3h >= prefs.rainProbabilityThreshold) {
       triggered.push({
         key: "rain",
         message: `Chance de chuva de ${maxPop3h}% nas próximas horas (seu limite: ${prefs.rainProbabilityThreshold}%).`,
@@ -36,7 +41,7 @@ export function checkThresholds(
     }
   }
 
-  if (prefs.uvThreshold != null && weather.uvIndex >= prefs.uvThreshold) {
+  if (prefs.uvThreshold != null && weather.uvIndex != null && weather.uvIndex >= prefs.uvThreshold) {
     triggered.push({
       key: "uv",
       message: `Índice UV atual é ${Math.round(weather.uvIndex)} (seu limite: ${prefs.uvThreshold}).`,

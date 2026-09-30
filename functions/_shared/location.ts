@@ -16,13 +16,20 @@
 // Se a tag faltar, cai no plano B: nome da cidade + UF na API do IBGE.
 //
 // Política do Nominatim: identificação no User-Agent, no máximo 1
-// requisição por segundo e cache — por isso o resultado fica guardado em
-// memória por coordenada arredondada (~100 m).
+// requisição por segundo e cache. Por isso:
+// - o resultado fica guardado por coordenada arredondada (~100 m) em dois
+//   níveis: memória desta instância (6 h) e cache da Cloudflare na borda
+//   (30 dias, compartilhado entre instâncias do mesmo data center);
+// - /api/alerts e /api/health-alerts recebem do app a UF e o código IBGE
+//   que o /api/weather já descobriu (locationFromHint) e nem consultam o
+//   Nominatim. Resultado: no máximo 1 consulta por abertura do app.
 
 import { isUf, stateNameToUf, UF_IBGE_PREFIX } from "./brazilStates";
 import { resolveIbgeCode } from "./ibgeMunicipios";
 
 export const NOMINATIM_USER_AGENT = "ClimaAgora/2.0 (+https://climaagorav2.pages.dev)";
+const EDGE_CACHE_PREFIX = "https://cache.climaagora.internal/locate/";
+const EDGE_TTL_S = 30 * 86_400;
 
 export interface BrLocation {
   city: string;
@@ -65,7 +72,43 @@ export function parseNominatim(data: any): Omit<BrLocation, "ibgeCode"> & { ibge
   };
 }
 
-async function lookup(lat: number, lon: number): Promise<BrLocation | null> {
+// Cache da borda (Cloudflare). Fora do Worker (testes) não existe: ignora.
+function edgeCache(): Cache | null {
+  const c = (globalThis as any).caches?.default;
+  return c ? (c as Cache) : null;
+}
+
+async function readEdge(key: string): Promise<BrLocation | null> {
+  const c = edgeCache();
+  if (!c) return null;
+  try {
+    const hit = await c.match(new Request(EDGE_CACHE_PREFIX + key));
+    if (!hit) return null;
+    const v: any = await hit.json();
+    return v && typeof v.city === "string" ? (v as BrLocation) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeEdge(key: string, value: BrLocation): Promise<void> {
+  const c = edgeCache();
+  if (!c) return;
+  try {
+    await c.put(
+      new Request(EDGE_CACHE_PREFIX + key),
+      new Response(JSON.stringify(value), {
+        headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${EDGE_TTL_S}` },
+      }),
+    );
+  } catch {
+    // cache é só economia; nunca atrapalha a resposta
+  }
+}
+
+async function lookup(lat: number, lon: number, key: string): Promise<BrLocation | null> {
+  const cached = await readEdge(key);
+  if (cached) return cached;
   const url =
     `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}` +
     `&format=jsonv2&accept-language=pt-BR&zoom=10&addressdetails=1&extratags=1`;
@@ -85,7 +128,21 @@ async function lookup(lat: number, lon: number): Promise<BrLocation | null> {
   if (!ibgeCode && parsed.uf && parsed.city) {
     ibgeCode = await resolveIbgeCode(parsed.city, parsed.uf);
   }
-  return { city: parsed.city, state: parsed.state, uf: parsed.uf, ibgeCode, country: parsed.country };
+  const result = { city: parsed.city, state: parsed.state, uf: parsed.uf, ibgeCode, country: parsed.country };
+  // Só guarda na borda o que veio completo (cidade e, no Brasil, o código).
+  if (result.city && (!result.uf || result.ibgeCode)) await writeEdge(key, result);
+  return result;
+}
+
+// UF + código IBGE que o app já recebeu do /api/weather para esta mesma
+// coordenada. Conferidos (formato e estado batendo com o código) — se não
+// baterem, são ignorados e a rota consulta normalmente.
+export function locationFromHint(params: URLSearchParams): BrLocation | null {
+  const uf = (params.get("uf") || "").toUpperCase();
+  const ibge = params.get("ibge") || "";
+  if (!isUf(uf) || !/^\d{7}$/.test(ibge) || !ibge.startsWith(UF_IBGE_PREFIX[uf])) return null;
+  const city = (params.get("city") || "").slice(0, 80);
+  return { city, state: "", uf, ibgeCode: ibge, country: "Brasil" };
 }
 
 export function locate(lat: number, lon: number): Promise<BrLocation | null> {
@@ -93,7 +150,7 @@ export function locate(lat: number, lon: number): Promise<BrLocation | null> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
 
-  const value = lookup(lat, lon);
+  const value = lookup(lat, lon, key);
   cache.set(key, { at: Date.now(), value });
   // Falha não fica guardada: a próxima consulta tenta de novo.
   value.then((v) => {

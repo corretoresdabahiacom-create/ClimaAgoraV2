@@ -9,6 +9,7 @@
 // matemática local, sem depender de nenhum site externo estar no ar.
 //
 // Cobertura: 23 estações reais brasileiras (Rio Grande/RS até Amapá),
+// mostradas só para cidades a até 80 km do litoral (ver COAST_MAX_KM),
 // extraídas uma única vez do banco @neaps/tide-database e embutidas em
 // functions/_shared/brazilTideStations.json — mantendo a Function leve
 // o suficiente para rodar no Cloudflare (o banco completo tem 6.100+
@@ -20,13 +21,20 @@
 
 import { createTidePredictor, constituents as speedTable } from "@neaps/tide-predictor";
 import brazilStations from "../_shared/brazilTideStations.json";
+import {
+  COAST_MAX_KM,
+  STATION_MAX_KM,
+  STATION_NEAR_KM,
+  coastDistanceKm,
+  distanceKm,
+  stationInfo,
+} from "../_shared/tideGeo";
 
 interface Env {}
 
 interface BrazilStation {
   id: string;
   name: string;
-  region: string;
   lat: number;
   lon: number;
   timezone: string;
@@ -38,16 +46,22 @@ function findNearestBrazilStation(lat: number, lon: number): { station: BrazilSt
   let nearest = brazilStations[0] as BrazilStation;
   let minDist = Infinity;
   for (const s of brazilStations as BrazilStation[]) {
-    const d = Math.hypot(s.lat - lat, s.lon - lon);
+    const d = distanceKm(lat, lon, s.lat, s.lon);
     if (d < minDist) {
       minDist = d;
       nearest = s;
     }
   }
-  // Conversão aproximada de graus para km (suficiente para exibir a
-  // distância ao usuário, não usada em nenhum cálculo de maré em si).
-  return { station: nearest, distanceKm: Math.round(minDist * 111) };
+  return { station: nearest, distanceKm: Math.round(minDist) };
 }
+
+const json = (body: unknown, cacheSeconds = 0) =>
+  new Response(JSON.stringify(body), {
+    headers: {
+      "Content-Type": "application/json",
+      ...(cacheSeconds ? { "Cache-Control": `public, max-age=${cacheSeconds}` } : {}),
+    },
+  });
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const url = new URL(context.request.url);
@@ -60,8 +74,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
+  // Longe do mar: não há maré para mostrar (antes aparecia "Porto mais
+  // próximo" a centenas de km, o que não serve para nada).
+  const coastKm = Math.round(coastDistanceKm(lat, lon));
+  if (coastKm > COAST_MAX_KM) {
+    return json({ available: false, status: "longe_da_costa", coastDistanceKm: coastKm }, 86400);
+  }
+
   try {
     const { station, distanceKm } = findNearestBrazilStation(lat, lon);
+    const info = stationInfo(station.id);
+    if (distanceKm > STATION_MAX_KM) {
+      return json({ available: false, status: "sem_estacao", coastDistanceKm: coastKm, portDistanceKm: distanceKm }, 86400);
+    }
 
     // Monta a lista de constituintes no formato exigido pelo motor:
     // cada uma precisa de nome, amplitude e fase (dados reais da
@@ -81,8 +106,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           available: false,
           status: "em_atualizacao",
           reason: "Não foi possível montar as constantes harmônicas da estação.",
-          portName: station.name,
-          portState: station.region,
+          portName: info?.name ?? station.name,
+          portState: info?.uf ?? null,
         }),
         { headers: { "Content-Type": "application/json" } },
       );
@@ -110,9 +135,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         available: true,
-        portName: station.name,
-        portState: station.region,
+        portName: info?.name ?? station.name,
+        portState: info?.uf ?? null,
         portDistanceKm: distanceKm,
+        coastDistanceKm: coastKm,
+        // Estação de referência longe: horários servem só como referência.
+        approximate: distanceKm > STATION_NEAR_KM,
         events,
         source: "Constantes harmônicas TICON-4/NOAA (via @neaps)",
         fetchedAt: new Date().toISOString(),

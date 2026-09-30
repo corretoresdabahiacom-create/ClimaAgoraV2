@@ -74,8 +74,8 @@ export function DailyForecast({ daily, isAdmin }: { daily: DailyPoint[]; isAdmin
                   )}
                 </div>
                 <p className="text-[10.5px] text-sky-300/80 pl-[76px]">
-                  💧 {Math.round(d.precipitationProbability)}% de chance ·{" "}
-                  {d.precipitationSum.toFixed(1)}mm previstos
+                  💧 {d.precipitationProbability != null ? `${Math.round(d.precipitationProbability)}%` : "—"} de chance ·{" "}
+                  {d.precipitationSum != null ? `${d.precipitationSum.toFixed(1)}mm` : "— mm"} previstos
                 </p>
               </div>
             );

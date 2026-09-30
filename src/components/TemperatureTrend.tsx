@@ -79,12 +79,17 @@ function describe(points: HourlyPoint[]): { text: string; direction: Direction }
 // Frase sobre chuva a partir da probabilidade real por hora. Só afirma
 // "improvável" quando TODAS as horas estão abaixo de 10%.
 function rainNote(points: HourlyPoint[]): string | null {
-  let best = points[0];
-  for (const p of points) if (p.precipitationProbability > best.precipitationProbability) best = p;
-  if (best.precipitationProbability >= 30) {
-    return `Chuva: até ${Math.round(best.precipitationProbability)}% de chance ${when(best, points[0])}`;
+  // Horas sem dado ficam de fora; se faltar alguma, não dá para afirmar
+  // "improvável" (só o que os dados mostram de fato).
+  const known = points.filter((p) => p.precipitationProbability != null);
+  if (known.length === 0) return null;
+  let best = known[0];
+  for (const p of known) if (p.precipitationProbability! > best.precipitationProbability!) best = p;
+  const pop = best.precipitationProbability!;
+  if (pop >= 30) {
+    return `Chuva: até ${Math.round(pop)}% de chance ${when(best, points[0])}`;
   }
-  if (best.precipitationProbability < 10) return "Chuva improvável nas próximas horas";
+  if (pop < 10 && known.length === points.length) return "Chuva improvável nas próximas horas";
   return null;
 }
 

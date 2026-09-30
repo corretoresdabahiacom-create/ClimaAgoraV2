@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Leaf, CalendarSearch, X } from "lucide-react";
 import { getCurrentSeason, type SeasonIndex } from "../lib/seasonPhase";
 import { InfoButton } from "./InfoButton";
+import { cityToday } from "../lib/cityDate";
 
 // Cores associadas a cada estação — só uso visual/decorativo, não afeta
 // o cálculo em nada.
@@ -51,7 +52,8 @@ function SeasonWheel({ current }: { current: SeasonIndex }) {
 }
 
 export function SeasonCard() {
-  const todayStr = new Date().toISOString().split("T")[0];
+  // Hoje na cidade (antes: data UTC, que já virava o dia às 21h).
+  const todayStr = cityToday();
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [searching, setSearching] = useState(false);
 

@@ -3,6 +3,7 @@ import { History, CalendarRange } from "lucide-react";
 import { getWeatherCodeInfo } from "../lib/weatherCodes";
 import { PeriodComparison } from "./PeriodComparison";
 import { apiFetch } from "../lib/api";
+import { cityToday } from "../lib/cityDate";
 
 interface OnThisDay {
   available: boolean;
@@ -20,7 +21,7 @@ export function OnThisDayCard({ lat, lon, isAdmin }: { lat: number; lon: number;
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch(`/api/on-this-day?lat=${lat}&lon=${lon}`)
+    apiFetch(`/api/on-this-day?lat=${lat}&lon=${lon}&today=${cityToday()}`)
       .then((r) => r.json())
       .then((body) => {
         if (!cancelled) setData(body);
@@ -36,7 +37,8 @@ export function OnThisDayCard({ lat, lon, isAdmin }: { lat: number; lon: number;
   if (!data || !data.available || data.tempMax == null) return null;
 
   const info = data.weatherCode != null ? getWeatherCodeInfo(data.weatherCode) : null;
-  const year = data.date ? new Date(data.date).getFullYear() : "";
+  // Direto do texto: new Date("2025-01-01") é meia-noite UTC = 31/12 no Brasil.
+  const year = data.date ? data.date.slice(0, 4) : "";
 
   return (
     <div className="px-5 mt-5">

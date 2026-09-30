@@ -40,7 +40,7 @@ export function HourlyForecast({ hourly }: { hourly: HourlyPoint[] }) {
                 <Icon className="w-5 h-5 my-1" />
                 <span className="text-sm font-semibold">{Math.round(h.temp)}°</span>
                 <span className="text-[10px] text-sky-300">
-                  {Math.round(h.precipitationProbability)}%
+                  {h.precipitationProbability != null ? `${Math.round(h.precipitationProbability)}%` : "—"}
                 </span>
               </div>
             );

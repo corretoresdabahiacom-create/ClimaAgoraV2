@@ -44,12 +44,13 @@ export function UvIndexCard({
   onCompare,
   comparing,
 }: {
-  uvIndex: number;
+  uvIndex: number | null;
   onCompare?: () => void;
   comparing?: boolean;
 }) {
-  const level = getUvLevel(uvIndex);
-  const pct = Math.min(100, (uvIndex / 11) * 100);
+  // Sem dado da fonte: mostra "—" e não dá conselho (UV 0 seria mentira).
+  const level = uvIndex != null ? getUvLevel(uvIndex) : null;
+  const pct = uvIndex != null ? Math.min(100, (uvIndex / 11) * 100) : 0;
 
   return (
     <div className="glass rounded-3xl p-4 h-full flex flex-col">
@@ -60,10 +61,12 @@ export function UvIndexCard({
         </p>
       </div>
       <div className="flex items-end gap-3 mb-2">
-        <span className="text-4xl font-thin">{Math.round(uvIndex)}</span>
-        <span className={`text-sm font-semibold mb-1 ${level.color}`}>
-          {level.label}
-        </span>
+        <span className="text-4xl font-thin">{uvIndex != null ? Math.round(uvIndex) : "—"}</span>
+        {level && (
+          <span className={`text-sm font-semibold mb-1 ${level.color}`}>
+            {level.label}
+          </span>
+        )}
       </div>
       <div className="h-1.5 rounded-full bg-black/25 overflow-hidden mb-3">
         <div
@@ -71,7 +74,9 @@ export function UvIndexCard({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="text-xs text-white/55 mt-auto">{level.advice}</p>
+      <p className="text-xs text-white/55 mt-auto">
+        {level ? level.advice : "Sem dado de UV da fonte agora. Tente atualizar em alguns minutos."}
+      </p>
       {onCompare && (
         <button
           onClick={onCompare}

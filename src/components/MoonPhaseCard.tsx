@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Moon as MoonIcon, CalendarSearch } from "lucide-react";
 import { getMoonPhase, getNextPhaseDates, getPhaseRange } from "../lib/moonPhase";
+import { cityToday } from "../lib/cityDate";
 
 function MoonIllustration({ phase }: { phase: number }) {
   const r = 32;
@@ -32,7 +33,8 @@ function MoonIllustration({ phase }: { phase: number }) {
 }
 
 export function MoonPhaseCard() {
-  const todayStr = new Date().toISOString().split("T")[0];
+  // Hoje na cidade (antes: data UTC, que já virava o dia às 21h).
+  const todayStr = cityToday();
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [searching, setSearching] = useState(false);
 

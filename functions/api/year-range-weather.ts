@@ -10,6 +10,8 @@
 // real disponível em nenhuma fonte gratuita séria — são marcados como
 // indisponíveis, nunca preenchidos com estimativa.
 
+import { addDaysStr, cityToday } from "../_shared/localDate";
+
 interface Env {}
 
 const MAX_YEARS = 25; // ERA5 cobre desde 1940; limitamos para manter a resposta rápida
@@ -21,10 +23,6 @@ interface MonthPoint {
   tempAvgMax: number | null;
   tempAvgMin: number | null;
   source: "historical" | "forecast" | "partial" | "unavailable";
-}
-
-function toDateStr(d: Date): string {
-  return d.toISOString().split("T")[0];
 }
 
 async function fetchYearDaily(
@@ -160,12 +158,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayStr = toDateStr(today);
-  const forecastLimit = new Date(today);
-  forecastLimit.setDate(forecastLimit.getDate() + FORECAST_HORIZON_DAYS);
-  const forecastLimitStr = toDateStr(forecastLimit);
+  // "Hoje" na cidade (localDate.ts), não no relógio UTC do servidor.
+  const todayStr = cityToday(url.searchParams);
+  const today = new Date(todayStr + "T00:00:00Z");
+  const currentYear = today.getUTCFullYear();
+  const forecastLimitStr = addDaysStr(todayStr, FORECAST_HORIZON_DAYS);
 
   // Busca a fração real de previsão (hoje até ~16 dias à frente) uma
   // única vez — o intervalo não depende do ano sendo comparado. Isso é
@@ -188,7 +185,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const months: MonthPoint[] = [];
 
   for (let year = startYear; year <= endYear; year++) {
-    if (year > today.getFullYear()) {
+    if (year > currentYear) {
       // Ano inteiramente no futuro além do horizonte real de previsão
       // (16 dias), exceto pelos raros dias de virada de ano que caem
       // dentro do horizonte de previsão (ex.: hoje 28/dez, previsão
@@ -212,7 +209,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     // Busca real histórica, limitada até ontem (dado real via ERA5).
-    const histEndCap = year === today.getFullYear() ? toDateStr(new Date(today.getTime() - 86_400_000)) : null;
+    const histEndCap = year === currentYear ? addDaysStr(todayStr, -1) : null;
     const hist = await fetchYearDaily(lat, lon, year, histEndCap);
 
     const seriesForYear: DailySeries[] = [];
@@ -220,7 +217,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     // Só o ano corrente pode ganhar dias de previsão real (histórico
     // nunca é "completado" com previsão para anos já encerrados).
-    if (year === today.getFullYear()) {
+    if (year === currentYear) {
       const forecastThisYear = forecastSliceForYear(year);
       if (forecastThisYear.time.length > 0) {
         seriesForYear.push({ ...forecastThisYear, daySource: "forecast" });
@@ -232,7 +229,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     // Meses do ano corrente sem nenhum dado (nem histórico nem dentro do
     // horizonte real de previsão) ficam explicitamente indisponíveis.
-    if (year === today.getFullYear()) {
+    if (year === currentYear) {
       const covered = new Set(yearMonths.map((m) => m.yearMonth));
       for (let m = 1; m <= 12; m++) {
         const key = `${year}-${String(m).padStart(2, "0")}`;

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CalendarRange, Loader2, Search } from "lucide-react";
 import { SimpleBarChart } from "./SimpleBarChart";
 import { apiFetch } from "../lib/api";
+import { cityToday } from "../lib/cityDate";
 
 interface DayPoint {
   date: string;
@@ -37,13 +38,14 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
   const [expanded, setExpanded] = useState(false);
 
   // Modo dias
-  const todayStr = new Date().toISOString().split("T")[0];
+  // Data de hoje NA CIDADE (antes era a data UTC, que vira o dia às 21h).
+  const todayStr = cityToday();
   const [startDate, setStartDate] = useState(todayStr);
   const [endDate, setEndDate] = useState(todayStr);
   const [dayResult, setDayResult] = useState<{ current: DayPoint[]; lastYear: DayPoint[] } | null>(null);
 
   // Modo anos
-  const currentYear = new Date().getFullYear();
+  const currentYear = Number(todayStr.slice(0, 4));
   const [startYear, setStartYear] = useState(String(currentYear - 1));
   const [endYear, setEndYear] = useState(String(currentYear));
   const [yearResult, setYearResult] = useState<{ months: MonthPoint[] } | null>(null);
@@ -57,7 +59,7 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
     setDayResult(null);
     try {
       const res = await apiFetch(
-        `/api/date-range-weather?lat=${lat}&lon=${lon}&start=${startDate}&end=${endDate}`,
+        `/api/date-range-weather?lat=${lat}&lon=${lon}&start=${startDate}&end=${endDate}&today=${cityToday()}`,
       );
       const body = await res.json();
       if (!res.ok) {
@@ -78,7 +80,7 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
     setYearResult(null);
     try {
       const res = await apiFetch(
-        `/api/year-range-weather?lat=${lat}&lon=${lon}&startYear=${startYear}&endYear=${endYear}`,
+        `/api/year-range-weather?lat=${lat}&lon=${lon}&startYear=${startYear}&endYear=${endYear}&today=${cityToday()}`,
       );
       const body = await res.json();
       if (!res.ok) {

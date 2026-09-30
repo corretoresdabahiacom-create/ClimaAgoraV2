@@ -38,6 +38,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { HelpGuideModal } from "./HelpGuideModal";
 import { useTheme } from "../hooks/useTheme";
 import { getWeatherCodeInfo } from "../lib/weatherCodes";
+import { CitySearchResults } from "./CitySearchResults";
 import { signOut } from "../lib/firebase";
 import type { AppUser } from "../types";
 
@@ -54,6 +55,11 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
     loading,
     error,
     searchCity,
+    chooseSearchResult,
+    clearSearch,
+    searchBusy,
+    searchResults,
+    searchError,
     refetch,
     forecastDays,
     changeForecastDays,
@@ -167,7 +173,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
       {!needsLocationConsent && loading && (
         <div className="relative flex flex-1 flex-col items-center justify-center gap-3 text-white/60">
           <Loader2 className="w-6 h-6 animate-spin" />
-          <p className="text-sm">Localizando você...</p>
+          <p className="text-sm">{weather ? "Carregando o clima..." : "Localizando você..."}</p>
         </div>
       )}
 
@@ -175,13 +181,25 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
         <div className="relative flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
           <MapPinOff className="w-8 h-8 text-white/58" />
           <p className="text-sm text-white/70">{error}</p>
-          <SearchOnlyBar onSearch={searchCity} />
+          <SearchOnlyBar onSearch={searchCity} busy={searchBusy} />
+          <div className="w-full max-w-xs text-left">
+            <CitySearchResults results={searchResults} error={searchError} onChoose={chooseSearchResult} onClose={clearSearch} />
+          </div>
         </div>
       )}
 
       {weather && (
         <div className="relative animate-fade-in">
-          <WeatherHero weather={weather} onSearch={searchCity} isAdmin={user.role === "admin"} />
+          <WeatherHero
+            weather={weather}
+            onSearch={searchCity}
+            isAdmin={user.role === "admin"}
+            searchBusy={searchBusy}
+            searchResults={searchResults}
+            searchError={searchError}
+            onChooseResult={chooseSearchResult}
+            onCancelSearch={clearSearch}
+          />
           <WeatherDetailsGrid
             precipitation={weather.precipitation}
             visibility={weather.visibility}
@@ -237,7 +255,13 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
             </div>
           )}
           <WindCompassCard windSpeed={weather.windSpeed} windDirection={weather.windDirection} />
-          <HealthAlertsCard lat={weather.lat} lon={weather.lon} />
+          <HealthAlertsCard
+            lat={weather.lat}
+            lon={weather.lon}
+            uf={weather.uf}
+            ibgeCode={weather.ibgeCode}
+            city={weather.city}
+          />
           <ForecastPeriodSelector value={forecastDays} onChange={changeForecastDays} />
           <DailyForecast daily={weather.daily} isAdmin={user.role === "admin"} />
           <SeasonCard />
@@ -255,7 +279,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
   );
 }
 
-function SearchOnlyBar({ onSearch }: { onSearch: (q: string) => void }) {
+function SearchOnlyBar({ onSearch, busy }: { onSearch: (q: string) => void; busy?: boolean }) {
   return (
     <form
       onSubmit={(e) => {
@@ -263,7 +287,7 @@ function SearchOnlyBar({ onSearch }: { onSearch: (q: string) => void }) {
         const input = (e.target as HTMLFormElement).elements.namedItem(
           "city",
         ) as HTMLInputElement;
-        if (input.value.trim()) onSearch(input.value.trim());
+        if (input.value.trim() && !busy) onSearch(input.value.trim());
       }}
       className="glass rounded-2xl flex items-center gap-2 pl-4 pr-1.5 py-1.5 mt-2 w-full max-w-xs"
     >
@@ -274,9 +298,10 @@ function SearchOnlyBar({ onSearch }: { onSearch: (q: string) => void }) {
       />
       <button
         type="submit"
-        className="bg-white text-slate-900 text-xs font-semibold rounded-xl px-3.5 py-2 shrink-0"
+        disabled={busy}
+        className="bg-white text-slate-900 text-xs font-semibold rounded-xl px-3.5 py-2 shrink-0 min-w-[44px] flex justify-center"
       >
-        Ir
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Buscando" /> : "Ir"}
       </button>
     </form>
   );

@@ -9,7 +9,7 @@
 // no sistema — cidades pequenas podem não aparecer. Nesses casos,
 // retornamos honestamente vazio, nunca um nível de alerta inventado.
 
-import { locate } from "../_shared/location";
+import { locate, locationFromHint } from "../_shared/location";
 
 interface Env {}
 
@@ -26,9 +26,9 @@ interface DiseaseAlert {
   disease: (typeof DISEASES)[number];
   level: number;
   levelLabel: string;
-  casesReported: number;
-  casesEstimated: number;
-  incidencePer100k: number;
+  casesReported: number | null;
+  casesEstimated: number | null;
+  incidencePer100k: number | null;
   epidemiologicalWeek: string;
 }
 
@@ -55,9 +55,10 @@ async function fetchDiseaseData(
       disease,
       level: latest.nivel,
       levelLabel: LEVEL_LABELS[latest.nivel] || "Desconhecido",
-      casesReported: Math.round(latest.casos ?? 0),
-      casesEstimated: Math.round(latest.casos_est ?? 0),
-      incidencePer100k: Math.round((latest.p_inc100k ?? 0) * 10) / 10,
+      // Campo ausente na fonte = null (a tela mostra "—"), nunca 0.
+      casesReported: typeof latest.casos === "number" ? Math.round(latest.casos) : null,
+      casesEstimated: typeof latest.casos_est === "number" ? Math.round(latest.casos_est) : null,
+      incidencePer100k: typeof latest.p_inc100k === "number" ? Math.round(latest.p_inc100k * 10) / 10 : null,
       epidemiologicalWeek: String(latest.SE ?? ""),
     };
   } catch {
@@ -76,7 +77,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  const location = await locate(lat, lon);
+  // uf/ibge/city opcionais: o app manda o que o /api/weather já descobriu.
+  const location = locationFromHint(url.searchParams) ?? (await locate(lat, lon));
   const uf = location?.uf;
   const geocode = location?.ibgeCode;
   if (!location || !uf || !geocode) {
@@ -107,6 +109,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       alerts,
       source: "InfoDengue (Fiocruz/FGV/Ministério da Saúde)",
     }),
-    { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=21600" } },
+    { headers: { "Content-Type": "application/json", "Cache-Control": "private, max-age=21600" } },
   );
 };

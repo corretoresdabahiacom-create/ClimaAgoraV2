@@ -4,6 +4,7 @@ import { SimpleBarChart } from "./SimpleBarChart";
 import { getUvLevel } from "./UvIndexCard";
 import { getAqiLevel } from "./AirQualityCard";
 import { apiFetch } from "../lib/api";
+import { cityToday } from "../lib/cityDate";
 
 // Compara duas janelas de datas escolhidas livremente pelo usuário (ex:
 // jan–jun de 2025 x jan–jun de 2026), mês a mês, para três medidas:
@@ -81,7 +82,9 @@ const METRICS: Record<ComparisonMetric, MetricDef> = {
     sourceNote: "Chuva real (ERA5 e previsão até 16 dias)",
     Icon: Droplets,
     fetchDays: async (lat, lon, r) => {
-      const body = await getJson(`/api/date-range-weather?lat=${lat}&lon=${lon}&start=${r.start}&end=${r.end}`);
+      const body = await getJson(
+        `/api/date-range-weather?lat=${lat}&lon=${lon}&start=${r.start}&end=${r.end}&today=${cityToday()}`,
+      );
       return (body.current as { date: string; precipitationSum: number | null; source: NormDay["source"] }[]).map(
         (d) => ({ date: d.date, value: d.precipitationSum, peak: d.precipitationSum, source: d.source }),
       );
@@ -101,7 +104,8 @@ const METRICS: Record<ComparisonMetric, MetricDef> = {
     sourceNote: "UV máximo do dia pelos modelos meteorológicos (Open-Meteo), com dado a partir de 2021",
     Icon: Sun,
     fetchDays: async (lat, lon, r) =>
-      (await getJson(`/api/metric-range?metric=uv&lat=${lat}&lon=${lon}&start=${r.start}&end=${r.end}`)).days,
+      (await getJson(`/api/metric-range?metric=uv&lat=${lat}&lon=${lon}&start=${r.start}&end=${r.end}&today=${cityToday()}`))
+        .days,
     showDay: (d) => d.value != null,
     dayText: (d) => d.value!.toFixed(1),
     dayTone: (d) => getUvLevel(d.value!).color,
@@ -117,7 +121,8 @@ const METRICS: Record<ComparisonMetric, MetricDef> = {
     sourceNote: "US AQI do modelo CAMS/Copernicus (Open-Meteo), com dado a partir de 05/08/2022",
     Icon: Wind,
     fetchDays: async (lat, lon, r) =>
-      (await getJson(`/api/metric-range?metric=aqi&lat=${lat}&lon=${lon}&start=${r.start}&end=${r.end}`)).days,
+      (await getJson(`/api/metric-range?metric=aqi&lat=${lat}&lon=${lon}&start=${r.start}&end=${r.end}&today=${cityToday()}`))
+        .days,
     showDay: (d) => d.value != null,
     dayText: (d) => `${Math.round(d.value!)} · ${Math.round(d.peak ?? d.value!)}`,
     dayTone: (d) => getAqiLevel(d.value!).color,
@@ -174,7 +179,7 @@ function bucketByMonth(days: NormDay[], how: "sum" | "mean"): MonthBucket[] {
 }
 
 function defaultRanges(): { a: RangeInput; b: RangeInput } {
-  const y = new Date().getFullYear();
+  const y = Number(cityToday().slice(0, 4));
   return {
     a: { start: `${y - 1}-01-01`, end: `${y - 1}-06-30` },
     b: { start: `${y}-01-01`, end: `${y}-06-30` },

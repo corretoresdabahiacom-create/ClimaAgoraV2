@@ -60,11 +60,23 @@ function json(body: unknown, status = 200, maxAge = 0): Response {
   });
 }
 
+// Uma nova tentativa automática quando o INMET falha de leve (queda de
+// conexão, tempo esgotado ou erro 5xx) — é comum ele engasgar uma vez e
+// responder na seguinte.
 async function upstream(path: string): Promise<Response> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { "User-Agent": BROWSER_UA, Accept: "application/json" },
-  });
-  return res;
+  const once = () =>
+    fetch(`${BASE}${path}`, {
+      headers: { "User-Agent": BROWSER_UA, Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+  try {
+    const res = await once();
+    if (res.status < 500) return res;
+  } catch {
+    // tenta de novo abaixo
+  }
+  await new Promise((r) => setTimeout(r, 600));
+  return once();
 }
 
 // Lê a resposta do INMET como JSON, tratando os casos reais observados:
@@ -172,10 +184,24 @@ async function handle(url: URL): Promise<Response> {
   }
 }
 
+// Listas (satélites, áreas, parâmetros, horários) ficam guardadas também
+// numa "reserva" de 24 h: se o INMET cair, o card mostra a última lista
+// boa (com as imagens que já estão no cache) em vez de um erro.
+const RESERVE_SECONDS = 86_400;
+const LIST_OPS = new Set(["satelites", "areas", "parametros", "horas"]);
+
+function reserveKey(url: URL): Request {
+  const u = new URL(url.toString());
+  u.searchParams.set("_reserva", "1");
+  return new Request(u.toString(), { method: "GET" });
+}
+
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const url = new URL(context.request.url);
+  url.searchParams.delete("_reserva");
   const cache = (caches as unknown as { default: Cache }).default;
   const cacheKey = new Request(url.toString(), { method: "GET" });
+  const isList = LIST_OPS.has(url.searchParams.get("op") ?? "");
 
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
@@ -184,6 +210,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     res = await handle(url);
   } catch (err) {
+    if (isList) {
+      const reserve = await cache.match(reserveKey(url));
+      if (reserve) {
+        return new Response(reserve.body, {
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Inmet-Reserva": "1",
+          },
+        });
+      }
+    }
     if (err instanceof UpstreamError) return json({ error: err.message }, err.status);
     return json({ error: "Não foi possível falar com o INMET agora." }, 502);
   }
@@ -192,6 +230,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   // "sem imagem", por pouco tempo — o INMET pode publicar depois).
   if (res.status === 200 || res.status === 404) {
     context.waitUntil(cache.put(cacheKey, res.clone()));
+  }
+  if (res.status === 200 && isList) {
+    const copy = res.clone();
+    context.waitUntil(
+      copy.text().then((body) =>
+        cache.put(
+          reserveKey(url),
+          new Response(body, {
+            headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${RESERVE_SECONDS}` },
+          }),
+        ),
+      ),
+    );
   }
   return res;
 };

@@ -1,6 +1,7 @@
-import { Search, RefreshCw } from "lucide-react";
-import { useState } from "react";
-import type { WeatherData } from "../types";
+import { Search, RefreshCw, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { WeatherData, GeocodeResult } from "../types";
+import { CitySearchResults } from "./CitySearchResults";
 import { getWeatherCodeInfo } from "../lib/weatherCodes";
 import { TemperatureTrend } from "./TemperatureTrend";
 
@@ -8,6 +9,11 @@ interface Props {
   weather: WeatherData;
   onSearch: (query: string) => void;
   isAdmin?: boolean;
+  searchBusy?: boolean;
+  searchResults?: GeocodeResult[] | null;
+  searchError?: string | null;
+  onChooseResult?: (r: GeocodeResult) => void;
+  onCancelSearch?: () => void;
 }
 
 function timeAgo(iso: string): string {
@@ -20,19 +26,40 @@ function timeAgo(iso: string): string {
   return h === 1 ? "há 1 hora" : `há ${h} horas`;
 }
 
-export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
+export function WeatherHero({
+  weather,
+  onSearch,
+  isAdmin,
+  searchBusy = false,
+  searchResults = null,
+  searchError = null,
+  onChooseResult,
+  onCancelSearch,
+}: Props) {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
+
+  // Chegou clima novo (cidade escolhida na busca): fecha a busca.
+  useEffect(() => {
+    setSearching(false);
+    setQuery("");
+  }, [weather.fetchedAt]);
   const info = getWeatherCodeInfo(weather.weatherCode);
   const todaySource = weather.daily[0]?.source;
   const sourceLabel = todaySource === "inmet" ? "INMET + Open-Meteo" : "Open-Meteo";
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!query.trim()) return;
+    if (!query.trim() || searchBusy) return;
+    // O campo fica aberto até a pessoa escolher uma das opções (ou até o
+    // clima da cidade chegar, quando só há uma).
     onSearch(query.trim());
-    setQuery("");
+  }
+
+  function cancel() {
     setSearching(false);
+    setQuery("");
+    onCancelSearch?.();
   }
 
   return (
@@ -50,11 +77,23 @@ export function WeatherHero({ weather, onSearch, isAdmin }: Props) {
             />
             <button
               type="submit"
-              className="bg-[var(--clay)] text-white text-sm font-semibold rounded-xl px-4 py-2.5 shrink-0"
+              disabled={searchBusy}
+              className="bg-[var(--clay)] text-white text-sm font-semibold rounded-xl px-4 py-2.5 shrink-0 min-w-[52px] flex justify-center"
             >
-              Ir
+              {searchBusy ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Buscando" /> : "Ir"}
             </button>
           </div>
+          <CitySearchResults
+            results={searchResults}
+            error={searchError}
+            onChoose={(r) => onChooseResult?.(r)}
+            onClose={cancel}
+          />
+          {!searchResults && (
+            <button type="button" onClick={cancel} className="text-xs text-[var(--text-secondary)] mt-2 px-1 py-1">
+              Cancelar
+            </button>
+          )}
         </form>
       ) : (
         <button

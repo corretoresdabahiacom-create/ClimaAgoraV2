@@ -13,6 +13,8 @@
 // antes, como comparação — esse período está sempre no passado, então
 // sempre 100% real via ERA5.
 
+import { cityToday, shiftYear } from "../_shared/localDate";
+
 interface Env {}
 
 const MAX_RANGE_DAYS = 366;
@@ -31,9 +33,11 @@ function daysBetween(a: Date, b: Date): number {
   return Math.round((b.getTime() - a.getTime()) / 86_400_000);
 }
 
+// Datas sempre em UTC puro (00:00Z): o dia do calendário não muda com o
+// fuso de quem roda o código.
 function addDays(date: Date, days: number): Date {
   const d = new Date(date);
-  d.setDate(d.getDate() + days);
+  d.setUTCDate(d.getUTCDate() + days);
   return d;
 }
 
@@ -100,11 +104,17 @@ async function fetchForecastRange(
   }
 }
 
-async function fetchMixedRange(lat: number, lon: number, start: string, end: string): Promise<DayPoint[]> {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const startDate = new Date(start + "T00:00:00");
-  const endDate = new Date(end + "T00:00:00");
+async function fetchMixedRange(
+  lat: number,
+  lon: number,
+  start: string,
+  end: string,
+  todayStr: string,
+): Promise<DayPoint[]> {
+  // "Hoje" na cidade (localDate.ts), não no relógio UTC do servidor.
+  const today = new Date(todayStr + "T00:00:00Z");
+  const startDate = new Date(start + "T00:00:00Z");
+  const endDate = new Date(end + "T00:00:00Z");
   const forecastLimit = addDays(today, FORECAST_HORIZON_DAYS);
 
   const results: DayPoint[] = [];
@@ -120,7 +130,7 @@ async function fetchMixedRange(lat: number, lon: number, start: string, end: str
   if (endDate >= today) {
     const forecastStart = startDate < today ? toDateStr(today) : start;
     const forecastEnd = endDate > forecastLimit ? toDateStr(forecastLimit) : end;
-    if (new Date(forecastStart) <= new Date(forecastEnd)) {
+    if (forecastStart <= forecastEnd) {
       const fc = await fetchForecastRange(lat, lon, forecastStart, forecastEnd);
       results.push(...fc);
     }
@@ -129,8 +139,8 @@ async function fetchMixedRange(lat: number, lon: number, start: string, end: str
   // Parte indisponível: além do horizonte real de previsão.
   if (endDate > forecastLimit) {
     const unavailStart = startDate > forecastLimit ? start : toDateStr(addDays(forecastLimit, 1));
-    let cursor = new Date(unavailStart);
-    const unavailEnd = new Date(end);
+    let cursor = new Date(unavailStart + "T00:00:00Z");
+    const unavailEnd = new Date(end + "T00:00:00Z");
     while (cursor <= unavailEnd) {
       results.push({
         date: toDateStr(cursor),
@@ -161,8 +171,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  const startDate = new Date(start + "T00:00:00");
-  const endDate = new Date(end + "T00:00:00");
+  const startDate = new Date(start + "T00:00:00Z");
+  const endDate = new Date(end + "T00:00:00Z");
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    return new Response(JSON.stringify({ error: "Parâmetros inválidos." }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   if (endDate < startDate) {
     return new Response(JSON.stringify({ error: "Data final antes da data inicial." }), {
       status: 400,
@@ -176,12 +192,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   }
 
-  const current = await fetchMixedRange(lat, lon, start, end);
+  const current = await fetchMixedRange(lat, lon, start, end, cityToday(url.searchParams));
 
-  // Mesmo intervalo de calendário, exatamente 1 ano antes — sempre no
+  // Mesmo intervalo de calendário, 1 ano antes (mesmo dia e mês; antes
+  // eram 365 dias, que em ano bissexto caía um dia fora) — sempre no
   // passado, então sempre real via ERA5.
-  const lastYearStart = toDateStr(addDays(startDate, -365));
-  const lastYearEnd = toDateStr(addDays(endDate, -365));
+  const lastYearStart = shiftYear(start, -1);
+  const lastYearEnd = shiftYear(end, -1);
   const lastYear = await fetchHistoricalRange(lat, lon, lastYearStart, lastYearEnd);
 
   return new Response(

@@ -6,9 +6,9 @@ interface DiseaseAlert {
   disease: "dengue" | "zika" | "chikungunya";
   level: number;
   levelLabel: string;
-  casesReported: number;
-  casesEstimated: number;
-  incidencePer100k: number;
+  casesReported: number | null;
+  casesEstimated: number | null;
+  incidencePer100k: number | null;
   epidemiologicalWeek: string;
 }
 
@@ -33,12 +33,28 @@ const DISEASE_LABELS: Record<string, string> = {
   chikungunya: "Chikungunya",
 };
 
-export function HealthAlertsCard({ lat, lon }: { lat: number; lon: number }) {
+export function HealthAlertsCard({
+  lat,
+  lon,
+  uf,
+  ibgeCode,
+  city,
+}: {
+  lat: number;
+  lon: number;
+  uf?: string | null;
+  ibgeCode?: string | null;
+  city?: string;
+}) {
   const [data, setData] = useState<HealthAlertsResponse | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch(`/api/health-alerts?lat=${lat}&lon=${lon}`)
+    // UF + código IBGE que o /api/weather já trouxe: o servidor não
+    // consulta o mapa de novo.
+    const hint =
+      uf && ibgeCode ? `&uf=${uf}&ibge=${ibgeCode}&city=${encodeURIComponent(city || "")}` : "";
+    apiFetch(`/api/health-alerts?lat=${lat}&lon=${lon}${hint}`)
       .then((r) => r.json())
       .then((body) => {
         if (!cancelled) setData(body);
@@ -49,7 +65,7 @@ export function HealthAlertsCard({ lat, lon }: { lat: number; lon: number }) {
     return () => {
       cancelled = true;
     };
-  }, [lat, lon]);
+  }, [lat, lon, uf, ibgeCode, city]);
 
   // Sem cobertura real para este município -> não renderiza nada.
   if (!data || !data.available || !data.alerts || data.alerts.length === 0) return null;
@@ -76,7 +92,7 @@ export function HealthAlertsCard({ lat, lon }: { lat: number; lon: number }) {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold">{DISEASE_LABELS[a.disease]}</p>
                   <p className="text-[11px] text-white/55">
-                    {a.casesReported} casos notificados · {a.incidencePer100k}/100mil hab.
+                    {a.casesReported ?? "—"} casos notificados · {a.incidencePer100k ?? "—"}/100mil hab.
                   </p>
                 </div>
                 <span className={`text-[10px] font-bold ${style.text} shrink-0`}>{a.levelLabel}</span>

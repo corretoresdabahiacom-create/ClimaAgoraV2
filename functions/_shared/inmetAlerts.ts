@@ -14,7 +14,7 @@
 // Nunca mais "falha = nenhum alerta": quando nenhuma das duas responde, o
 // resultado diz available=false e o app avisa que não conseguiu verificar.
 
-import { locate } from "./location";
+import { locate, type BrLocation } from "./location";
 
 const INMET_URL = "https://apiprevmet3.inmet.gov.br/avisos/ativos";
 const RADAR_BASE = "https://radarmeteorologico.com.br/api/v1";
@@ -194,10 +194,15 @@ export function alertsForGeocode(all: NormalizedAlert[], geocode: number, nowMs 
     });
 }
 
-export async function fetchInmetAlertsForCoords(lat: number, lon: number): Promise<AlertsLookup> {
+export async function fetchInmetAlertsForCoords(
+  lat: number,
+  lon: number,
+  known: BrLocation | null = null,
+): Promise<AlertsLookup> {
   // Mesmo município (UF + código IBGE) usado pelo clima e pelo card de
   // arboviroses — a lógica única fica em functions/_shared/location.ts.
-  const location = await locate(lat, lon);
+  // Se o app já mandou UF + código (known), nem consulta o mapa.
+  const location = known ?? (await locate(lat, lon));
   if (!location) return { available: false, alerts: [], via: null };
   // Fora do Brasil: não há aviso do INMET a verificar (não é falha).
   if (!location.uf) return { available: true, alerts: [], via: null };

@@ -5,6 +5,8 @@
 // estimativa, é o registro do que de fato aconteceu). Retorna o clima
 // real de exatamente um ano atrás, na mesma coordenada.
 
+import { cityToday, shiftYear } from "../_shared/localDate";
+
 interface Env {}
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -18,9 +20,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  const oneYearAgo = new Date();
-  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-  const dateStr = oneYearAgo.toISOString().split("T")[0]; // YYYY-MM-DD
+  // Hoje NA CIDADE (não em UTC), um ano antes; 29/02 -> 28/02.
+  const dateStr = shiftYear(cityToday(url.searchParams), -1); // YYYY-MM-DD
 
   const archiveUrl =
     `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}` +

@@ -12,9 +12,10 @@ const SECTIONS: GuideSection[] = [
     content: (
       <>
         <p>
-          Temperatura, condição e sensação térmica em tempo real, via{" "}
-          <strong>Open-Meteo</strong>. A linha de tendência mostra a temperatura real
-          prevista para as próximas horas.
+          Temperatura, condição e sensação térmica de agora, calculadas pelo modelo
+          meteorológico do <strong>Open-Meteo</strong> (atualizado a cada 15 minutos) —
+          não é a leitura de um termômetro na sua rua. A linha de tendência mostra a
+          temperatura prevista para as próximas horas.
         </p>
       </>
     ),
@@ -23,8 +24,9 @@ const SECTIONS: GuideSection[] = [
     title: "Precipitação",
     content: (
       <p>
-        Volume real de chuva medido na última hora, em milímetros (1mm = 1 litro de
-        água por m²). Fonte: Open-Meteo, atualizado a cada hora.
+        Chuva da última hora estimada pelo modelo meteorológico, em milímetros (1mm =
+        1 litro de água por m²). Não é pluviômetro: chuvas muito localizadas podem não
+        aparecer. Fonte: Open-Meteo. "—" quando a fonte não informou.
       </p>
     ),
   },
@@ -42,7 +44,8 @@ const SECTIONS: GuideSection[] = [
     content: (
       <p>
         Umidade relativa do ar agora — porcentagem de vapor d'água em relação ao
-        máximo que o ar poderia reter nessa temperatura, medida a 2m de altura.
+        máximo que o ar poderia reter nessa temperatura, estimada pelo modelo a 2m
+        de altura.
       </p>
     ),
   },
@@ -138,8 +141,9 @@ const SECTIONS: GuideSection[] = [
       <>
         <p>
           Calculada por harmônicos de maré reais e publicados (constantes
-          TICON-4/NOAA). Só existe em pontos costeiros reais — para cidades do
-          interior, mostramos o porto real mais próximo.
+          TICON-4/NOAA) da estação de maré mais próxima. Só aparece para cidades a
+          até ~80 km do mar; quando a estação fica a mais de 150 km, o card avisa que
+          os horários são aproximados.
         </p>
         <p>
           O status (subindo/descendo/alta agora/baixa agora) compara a hora atual com

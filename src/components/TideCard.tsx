@@ -14,8 +14,9 @@ interface TideResponse {
   status?: string;
   reason?: string;
   portName?: string;
-  portState?: string;
+  portState?: string | null;
   portDistanceKm?: number;
+  approximate?: boolean;
   events?: TideEvent[];
   source?: string;
 }
@@ -57,6 +58,10 @@ export function TideCard({ lat, lon }: { lat: number; lon: number }) {
 
   if (!data) return null;
 
+  // Cidade longe do mar (ou sem estação de maré por perto): não há maré
+  // para mostrar, então o card não aparece.
+  if (!data.available && (data.status === "longe_da_costa" || data.status === "sem_estacao")) return null;
+
   if (!data.available) {
     return (
       <div className="px-5 mt-5">
@@ -76,7 +81,8 @@ export function TideCard({ lat, lon }: { lat: number; lon: number }) {
     );
   }
 
-  const isNearby = (data.portDistanceKm ?? 0) < 15;
+  const isNearby = data.portDistanceKm != null && data.portDistanceKm < 15;
+  const place = data.portState ? `${data.portName}, ${data.portState}` : data.portName;
   const events = data.events ?? [];
   const nextIndex = events.findIndex((ev) => new Date(ev.iso).getTime() > now);
   const prevEvent = nextIndex > 0 ? events[nextIndex - 1] : null;
@@ -111,11 +117,14 @@ export function TideCard({ lat, lon }: { lat: number; lon: number }) {
             Tábua de Maré
           </p>
         </div>
-        <p className="text-xs text-white/60 mb-3">
-          {isNearby
-            ? `${data.portName}, ${data.portState}`
-            : `Porto mais próximo: ${data.portName}, ${data.portState} (~${data.portDistanceKm} km)`}
+        <p className={`text-xs text-white/60 ${data.approximate ? "mb-1" : "mb-3"}`}>
+          {isNearby ? place : `Estação de referência: ${place} (~${data.portDistanceKm} km)`}
         </p>
+        {data.approximate && (
+          <p className="text-xs text-amber-200/80 mb-3">
+            Horários aproximados: a estação de maré mais próxima fica longe daqui.
+          </p>
+        )}
 
         {currentStatus && (
           <div className="flex items-center gap-2 bg-sky-500/10 border border-sky-400/25 rounded-xl px-3 py-2 mb-3">
