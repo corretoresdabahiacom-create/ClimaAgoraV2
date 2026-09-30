@@ -34,12 +34,14 @@ import {
   serverTimestamp,
   Timestamp,
   arrayUnion,
+  arrayRemove,
   getCountFromServer,
   connectFirestoreEmulator,
 } from "firebase/firestore";
 import {
   getMessaging,
   getToken as getFcmToken,
+  deleteToken as deleteFcmToken,
   onMessage,
   isSupported as isMessagingSupported,
 } from "firebase/messaging";
@@ -102,9 +104,11 @@ export {
   serverTimestamp,
   Timestamp,
   arrayUnion,
+  arrayRemove,
   getCountFromServer,
   getMessaging,
   getFcmToken,
+  deleteFcmToken,
   onMessage,
   isMessagingSupported,
 };
@@ -115,6 +119,20 @@ export type { User };
 // de organização, igual as demais chaves do Firebase.
 export const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 
+// Tarefas que precisam da conta ainda logada antes de sair (ex.: tirar o
+// token de push deste aparelho da conta, para o aparelho parar de receber
+// avisos dela depois do "Sair"). Cada uma tem poucos segundos; falhar não
+// impede a saída.
+const beforeSignOut = new Set<() => Promise<unknown>>();
+export function onBeforeSignOut(task: () => Promise<unknown>): () => void {
+  beforeSignOut.add(task);
+  return () => beforeSignOut.delete(task);
+}
+
 export async function signOut() {
+  const tasks = [...beforeSignOut].map((task) =>
+    Promise.race([task(), new Promise((resolve) => setTimeout(resolve, 4000))]).catch(() => {}),
+  );
+  await Promise.all(tasks);
   await firebaseSignOut(auth);
 }

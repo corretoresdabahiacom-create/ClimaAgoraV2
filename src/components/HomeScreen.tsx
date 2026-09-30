@@ -9,7 +9,7 @@ import { usePushNotifications } from "../hooks/usePushNotifications";
 import { FavoriteCitiesBar } from "./FavoriteCitiesBar";
 import { AlertPreferencesCard, TriggeredAlertsBanner } from "./AlertPreferences";
 import { PushNotificationCard } from "./PushNotificationCard";
-import { PushDisabledReminder } from "./PushDisabledReminder";
+import { PushDisabledReminder, PushInvite } from "./PushDisabledReminder";
 import { WeatherHero } from "./WeatherHero";
 import { InmetSatelliteCard } from "./InmetSatelliteCard";
 import { HourlyForecast } from "./HourlyForecast";
@@ -87,7 +87,13 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
     weather,
     user.data,
   );
-  const { status: pushStatus, disabledByUser: pushDisabledByUser, enable: enablePush, disable: disablePush } = usePushNotifications(
+  const {
+    status: pushStatus,
+    disabledByUser: pushDisabledByUser,
+    remindDisabled: remindPushDisabled,
+    enable: enablePush,
+    disable: disablePush,
+  } = usePushNotifications(
     user.uid,
     user.data,
   );
@@ -168,7 +174,10 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
         </div>
 
         {weather && <BroadcastBanner uid={user.uid} />}
-        {weather && pushDisabledByUser && <PushDisabledReminder onReactivate={enablePush} />}
+        {weather && remindPushDisabled && <PushDisabledReminder onReactivate={enablePush} />}
+        {weather && !pushDisabledByUser && (pushStatus === "default" || pushStatus === "disabled") && (
+          <PushInvite onEnable={enablePush} />
+        )}
 
         {weather && (
           <FavoriteCitiesBar
@@ -301,7 +310,13 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
           <MoonPhaseCard southern={weather.lat < 0} />
           <TideCard lat={weather.lat} lon={weather.lon} />
           <AlertPreferencesCard prefs={alertPrefs} onSave={savePreferences} />
-          <PushNotificationCard status={pushStatus} onEnable={enablePush} onDisable={disablePush} />
+          <PushNotificationCard
+            status={pushStatus}
+            disabledByUser={pushDisabledByUser}
+            favoritesCount={favorites.length}
+            onEnable={enablePush}
+            onDisable={disablePush}
+          />
           <NewsPanel city={weather.city} state={weather.state} />
           <AdCarousel />
           <SourcesFooter />

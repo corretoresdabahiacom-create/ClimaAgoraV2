@@ -90,6 +90,10 @@ export function AlertPreferencesCard({ prefs, onSave }: SettingsProps) {
 
         {open && (
           <div className="mt-3 flex flex-col gap-3 animate-fade-in">
+            <p className="text-xs text-white/65 leading-relaxed">
+              O app compara esses limites com a previsão da cidade aberta cada vez que carrega e avisa aqui na
+              tela. Eles não viram notificação push.
+            </p>
             {field("Avisar se chance de chuva ≥", "rainProbabilityThreshold", "%", "ex: 50")}
             {field("Avisar se índice UV ≥", "uvThreshold", "", "ex: 8")}
             {field("Avisar se sensação térmica ≥", "heatThreshold", "°C", "ex: 35")}

@@ -232,8 +232,9 @@ const SECTIONS: GuideSection[] = [
     title: "Alertas Personalizados",
     content: (
       <p>
-        Você define limites (chuva, UV, calor, frio); o app compara com o dado real a
-        cada carregamento e avisa dentro da tela se ultrapassar.
+        Você define limites (chuva, UV, calor, frio); o app compara com a previsão da
+        cidade aberta a cada carregamento e avisa dentro da tela se ultrapassar. Esses
+        avisos não viram notificação push.
       </p>
     ),
   },
@@ -241,9 +242,10 @@ const SECTIONS: GuideSection[] = [
     title: "Notificações Push",
     content: (
       <p>
-        Quando ativadas, um alerta oficial novo do INMET para suas cidades favoritas
-        dispara notificação real — verificado a cada 30 minutos. Só avisa sobre
-        alertas genuinamente novos.
+        Valem para o aparelho em que você ativou (desativar num aparelho não mexe nos
+        outros). Chega como notificação o alerta oficial novo do INMET para as suas
+        cidades favoritas — conferido a cada 30 minutos — e os comunicados da
+        administração. Ao tocar em "Sair", o aparelho para de receber os avisos da conta.
       </p>
     ),
   },
