@@ -340,7 +340,7 @@ export function InmetSatelliteCard() {
       <div className="glass rounded-3xl p-4">
         <div className="flex items-center gap-1.5 mb-3">
           <Satellite className="w-4 h-4 text-white/60 shrink-0" />
-          <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide">Satélite INMET</p>
+          <p className="text-xs font-semibold text-white/60 uppercase tracking-wide">Satélite INMET</p>
           <InfoButton title="Satélite INMET">
             <p>
               Imagens oficiais de satélite do INMET (apisat.inmet.gov.br): GOES, GOES + SIMSAT
@@ -356,7 +356,7 @@ export function InmetSatelliteCard() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <label className="flex flex-col gap-1 min-w-0">
-            <span className="text-[10px] text-white/45">Satélite</span>
+            <span className="text-xs text-white/65">Satélite</span>
             <select className={selectCls} value={sat} onChange={(e) => setSat(e.target.value)} disabled={!satelites.length}>
               {satelites.map((s) => (
                 <option key={s.sigla} value={s.sigla}>
@@ -366,7 +366,7 @@ export function InmetSatelliteCard() {
             </select>
           </label>
           <label className="flex flex-col gap-1 min-w-0">
-            <span className="text-[10px] text-white/45">Área</span>
+            <span className="text-xs text-white/65">Área</span>
             <select className={selectCls} value={area} onChange={(e) => setArea(e.target.value)} disabled={!areas.length}>
               {areas.map((a) => (
                 <option key={a.sigla} value={a.sigla}>
@@ -376,7 +376,7 @@ export function InmetSatelliteCard() {
             </select>
           </label>
           <label className="flex flex-col gap-1 min-w-0">
-            <span className="text-[10px] text-white/45">Parâmetro</span>
+            <span className="text-xs text-white/65">Parâmetro</span>
             <select
               className={selectCls}
               value={param}
@@ -391,7 +391,7 @@ export function InmetSatelliteCard() {
             </select>
           </label>
           <label className="flex flex-col gap-1 min-w-0">
-            <span className="text-[10px] text-white/45">Horário (Brasília)</span>
+            <span className="text-xs text-white/65">Horário (Brasília)</span>
             <select
               className={selectCls}
               value={horaUtc}
@@ -408,13 +408,13 @@ export function InmetSatelliteCard() {
         </div>
 
         {listLoading && !satelites.length && (
-          <p className="flex items-center gap-2 text-xs text-white/50 mt-3">
+          <p className="flex items-center gap-2 text-xs text-white/65 mt-3">
             <Loader2 className="w-3.5 h-3.5 animate-spin" /> Buscando opções no INMET…
           </p>
         )}
         {listError && <p className="text-xs text-red-300 mt-3">{listError}</p>}
         {!listError && sat && area && param && !horas.length && !listLoading && (
-          <p className="text-[11px] text-white/45 mt-2">Carregando horários…</p>
+          <p className="text-xs text-white/65 mt-2">Carregando horários…</p>
         )}
 
         <div className="flex flex-wrap items-center gap-2 mt-3">
@@ -436,7 +436,7 @@ export function InmetSatelliteCard() {
             <select
               value={frameCount}
               onChange={(e) => setFrameCount(Number(e.target.value))}
-              className="bg-transparent text-[11px] text-white/70 pr-2 py-2.5 outline-none border-l border-white/10 pl-2"
+              className="bg-transparent text-xs text-white/70 pr-2 py-2.5 outline-none border-l border-white/10 pl-2"
               aria-label="Quantidade de quadros da animação"
             >
               {[6, 12, 24].map((n) => (
@@ -474,11 +474,11 @@ export function InmetSatelliteCard() {
             )}
           </div>
         )}
-        {error && <p className="text-xs text-amber-300/90 mt-3">{error}</p>}
+        {error && <p className="text-xs text-amber-300 mt-3">{error}</p>}
 
         {frame && (
           <div className="mt-3">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-white/55 mb-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs text-white/65 mb-1.5">
               <span className="truncate">{shownLabel}</span>
               <span className="shrink-0 font-semibold text-white/80">{fmtHora(frame.utc)}</span>
             </div>
@@ -527,7 +527,7 @@ export function InmetSatelliteCard() {
         )}
 
         {!frame && !busy && pronto && (
-          <p className="text-[11px] text-white/40 mt-3">
+          <p className="text-xs text-white/65 mt-3">
             Escolha as opções e toque em <strong className="text-white/60">Gerar imagem</strong> ou{" "}
             <strong className="text-white/60">Animar</strong>. Cada imagem tem cerca de 300 KB.
           </p>

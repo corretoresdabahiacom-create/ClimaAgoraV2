@@ -224,11 +224,11 @@ function MonthChart({
 
   return (
     <div>
-      <p className="text-[10px] text-white/55 mb-1.5">
+      <p className="text-xs text-white/65 mb-1.5">
         {def.chartTitle} — <span className={color === "primary" ? "text-sky-300" : "text-white/70"}>{title}</span>
       </p>
       {buckets.length === 0 ? (
-        <p className="text-[11px] text-white/45">Sem dado para este período.</p>
+        <p className="text-xs text-white/65">Sem dado para este período.</p>
       ) : (
         <SimpleBarChart
           data={chartData}
@@ -242,19 +242,19 @@ function MonthChart({
 
       {selectedBucket && (
         <div className="mt-2 bg-black/25 rounded-xl p-3 animate-fade-in">
-          <p className="text-[10px] font-semibold text-white/70 mb-1.5">
+          <p className="text-xs font-semibold text-white/70 mb-1.5">
             {fmtMonthFull(selectedBucket.yearMonth)} — {def.detailTitle}
           </p>
           {selectedBucket.partial && (
-            <p className="text-[9.5px] text-amber-300/80 mb-1.5">Alguns dias deste mês não têm dado disponível.</p>
+            <p className="text-xs text-amber-300 mb-1.5">Alguns dias deste mês não têm dado disponível.</p>
           )}
           {shownDays.length === 0 ? (
-            <p className="text-[10.5px] text-white/50">{def.emptyDetail}</p>
+            <p className="text-xs text-white/65">{def.emptyDetail}</p>
           ) : compactGrid ? (
             <ul className={`grid gap-x-3 gap-y-1 ${def.decimals === 0 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3 sm:grid-cols-5"}`}>
               {shownDays.map((d) => (
-                <li key={d.date} className="flex items-center justify-between gap-1 text-[10.5px]">
-                  <span className="text-white/50 tabular-nums">{fmtDayLabel(d.date)}</span>
+                <li key={d.date} className="flex items-center justify-between gap-1 text-xs">
+                  <span className="text-white/65 tabular-nums">{fmtDayLabel(d.date)}</span>
                   <span className={`font-semibold tabular-nums ${def.dayTone(d)}`}>{def.dayText(d)}</span>
                 </li>
               ))}
@@ -262,7 +262,7 @@ function MonthChart({
           ) : (
             <ul className="flex flex-col gap-1">
               {shownDays.map((d) => (
-                <li key={d.date} className="flex items-center justify-between text-[10.5px] text-white/75">
+                <li key={d.date} className="flex items-center justify-between text-xs text-white/75">
                   <span className="flex items-center gap-1">
                     <def.Icon className="w-3 h-3 text-sky-300" />
                     {fmtDayLabel(d.date)}
@@ -283,11 +283,14 @@ export function PeriodComparison({
   lon,
   isAdmin,
   metric = "rain",
+  plain = false,
 }: {
   lat: number;
   lon: number;
   isAdmin?: boolean;
   metric?: ComparisonMetric;
+  /** Sem a linha e o espaço de cima (quando já está dentro de um card com abas). */
+  plain?: boolean;
 }) {
   const def = METRICS[metric];
   const initial = defaultRanges();
@@ -339,10 +342,10 @@ export function PeriodComparison({
   const fmtTotal = (v: number | null) =>
     v == null ? "sem dado" : `${v.toFixed(def.decimals)}${def.unit ? ` ${def.unit}` : ""}`;
 
-  const dateCls = "flex-1 bg-black/25 rounded-lg px-1.5 py-1.5 text-[11px] outline-none min-w-0";
+  const dateCls = "flex-1 bg-black/25 rounded-lg px-1.5 py-1.5 text-xs outline-none min-w-0";
 
   return (
-    <div className="mt-3 pt-3 border-t border-white/10 flex flex-col gap-3 animate-fade-in text-left">
+    <div className={`${plain ? "" : "mt-3 pt-3 border-t border-white/10 "}flex flex-col gap-3 animate-fade-in text-left`}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {(
           [
@@ -351,7 +354,7 @@ export function PeriodComparison({
           ] as const
         ).map(([label, range, setRange]) => (
           <div key={label} className="flex flex-col gap-1">
-            <span className="text-[10px] text-white/50">{label}</span>
+            <span className="text-xs text-white/65">{label}</span>
             <div className="flex items-center gap-1">
               <input
                 type="date"
@@ -360,7 +363,7 @@ export function PeriodComparison({
                 className={dateCls}
                 aria-label={`${label}: data inicial`}
               />
-              <span className="text-white/40 text-[10px]">até</span>
+              <span className="text-white/65 text-xs">até</span>
               <input
                 type="date"
                 value={range.end}
@@ -374,6 +377,7 @@ export function PeriodComparison({
       </div>
 
       <button
+        type="button"
         onClick={handleCompare}
         disabled={loading}
         className="bg-white text-slate-900 text-xs font-semibold rounded-xl py-2.5 flex items-center justify-center gap-2 disabled:opacity-60"
@@ -382,7 +386,11 @@ export function PeriodComparison({
         Comparar
       </button>
 
-      {error && <p className="text-xs text-red-300">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-red-300">
+          {error}
+        </p>
+      )}
 
       {bucketsA && bucketsB && (
         <div className="flex flex-col gap-4">
@@ -394,7 +402,7 @@ export function PeriodComparison({
               ] as const
             ).map(([r, total, cls], i) => (
               <div key={i} className="bg-black/20 rounded-xl px-3 py-2">
-                <p className="text-[9.5px] text-white/45">
+                <p className="text-xs text-white/65">
                   {def.summaryLabel} · {rangeTitle(r)}
                 </p>
                 <p className={`text-base font-semibold tabular-nums ${cls}`}>{fmtTotal(total)}</p>
@@ -420,7 +428,7 @@ export function PeriodComparison({
             onSelect={setSelectedB}
           />
           {[...bucketsA, ...bucketsB].some((b) => b.unavailable) && (
-            <p className="text-[10px] text-amber-300/80">
+            <p className="text-xs text-amber-300">
               Barras cinzas são meses sem dado disponível (fora do período coberto pela fonte ou além da
               previsão) — nunca zero.
             </p>
@@ -428,7 +436,7 @@ export function PeriodComparison({
         </div>
       )}
 
-      <p className="text-[10px] text-white/40">
+      <p className="text-xs text-white/65">
         Toque numa barra para ver os dias daquele mês. {def.sourceNote} · Open-Meteo.
       </p>
     </div>

@@ -11,9 +11,13 @@ import type { Broadcast } from "../types";
 export function BroadcastBanner({ uid }: { uid: string }) {
   const [general, setGeneral] = useState<Broadcast[]>([]);
   const [targeted, setTargeted] = useState<Broadcast[]>([]);
-  const [dismissedId, setDismissedId] = useState<string | null>(
-    () => localStorage.getItem("dismissed_broadcast_id"),
-  );
+  const [dismissedId, setDismissedId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("dismissed_broadcast_id");
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     const qGeneral = query(
@@ -49,16 +53,22 @@ export function BroadcastBanner({ uid }: { uid: string }) {
   return (
     <div className="px-5 mt-4">
       <div className="glass-strong rounded-2xl p-3.5 flex items-start gap-2.5 border border-sky-400/25">
-        <Megaphone className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
+        <Megaphone className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" aria-hidden="true" />
         <p className="text-sm flex-1">{latest.message}</p>
         <button
+          type="button"
           onClick={() => {
-            localStorage.setItem("dismissed_broadcast_id", latest.id);
+            try {
+              localStorage.setItem("dismissed_broadcast_id", latest.id);
+            } catch {
+              /* sem armazenamento: some só nesta visita */
+            }
             setDismissedId(latest.id);
           }}
           aria-label="Dispensar aviso"
+          className="w-8 h-8 -m-1.5 shrink-0 rounded-full flex items-center justify-center text-white/65 hover:bg-white/10"
         >
-          <X className="w-4 h-4 text-white/58" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
     </div>

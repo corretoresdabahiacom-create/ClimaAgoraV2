@@ -130,7 +130,7 @@ export function VerifyEmailScreen({ onVerified }: { onVerified: () => void }) {
           <button onClick={() => signOut()} className="text-white/70 underline underline-offset-2 py-1">
             Sair e usar outro e-mail
           </button>
-          <button onClick={() => setShowAccount(true)} className="text-red-200/90 underline underline-offset-2 py-1">
+          <button onClick={() => setShowAccount(true)} className="text-red-200 underline underline-offset-2 py-1">
             Excluir esta conta
           </button>
         </div>

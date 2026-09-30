@@ -9,6 +9,8 @@
 /* gradiente de céu + vidro. Sem gradiente vibrante, sem blur de       */
 /* vidro: hierarquia por espaço/tipografia, uma cor de destaque só.    */
 /* ------------------------------------------------------------------ */
+/* Tema ESCURO (padrão do app e de quem prefere escuro no sistema).
+   Contraste conferido com axe-core: texto >= 4,5:1 sobre o cartão. */
 :root {
   color-scheme: dark;
   --bg: #1c1a17;
@@ -18,28 +20,75 @@
   --clay-soft: rgba(193, 122, 90, 0.15);
   --sage: #8ba888;
   --text-primary: #f5f1ea;
-  --text-secondary: #8f8a82;
-  --text-faint: #5c5852;
+  --text-secondary: #a39d94;
+  --text-faint: #9c968d;
   --border-soft: rgba(255, 255, 255, 0.06);
   --brand-accent: #c17a5a;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.5);
+  --shadow-raised: 0 20px 40px -20px rgba(0, 0, 0, 0.6);
+  --moon-lit: #f4f1e8;
+  --moon-dark: rgba(15, 23, 42, 0.85);
+  /* Popover do "i" dos cards: cor invertida, destaca sobre a tela sem escurecê-la. */
+  --popover-bg: #f5f1ea;
+  --popover-text: #1d1a16;
+  --popover-soft: #4a433a;
+  --popover-btn: rgba(29, 26, 22, 0.08);
+  accent-color: var(--clay);
 }
 
 /* ------------------------------------------------------------------ */
-/* Modo claro — usando inversão de cor via filtro CSS em vez de        */
-/* reescrever a cor de cada componente individualmente (o app usa      */
-/* classes tipo "text-white/60" fixas em ~25 arquivos; criar variáveis */
-/* próprias para cada uma seria um retrabalho enorme). A inversão      */
-/* funciona bem para texto e fundo, mas INVERTE fotos reais também —   */
-/* por isso, contra-invertemos especificamente imagens (fotos de       */
-/* anúncio) para elas continuarem com cor natural.                     */
+/* Tema CLARO com cores próprias (antes era o escuro invertido por      */
+/* filtro, que distorcia fotos, sombras e o contraste).                 */
+/*                                                                      */
+/* O app usa "branco com transparência" (text-white/60, bg-white/10,    */
+/* border-white/10...) como TINTA sobre o fundo escuro. No tema claro a */
+/* mesma ideia vale com tinta escura: por isso as cores base do         */
+/* Tailwind (--color-white, --color-black...) são trocadas aqui, e os   */
+/* tons pastel (sky-300, amber-300...) viram tons fortes, legíveis no   */
+/* fundo claro. Botão principal (bg-white + text-slate-900) fica escuro */
+/* com texto claro.                                                     */
 /* ------------------------------------------------------------------ */
 html[data-theme="light"] {
-  filter: invert(1) hue-rotate(180deg);
-  background: #fff;
-}
-html[data-theme="light"] img,
-html[data-theme="light"] .no-invert {
-  filter: invert(1) hue-rotate(180deg);
+  color-scheme: light;
+  --bg: #f4efe6;
+  --card: #fffdf8;
+  --card-raised: #ffffff;
+  --clay: #a4552f;
+  --clay-soft: rgba(164, 85, 47, 0.12);
+  --sage: #4f6e4c;
+  --text-primary: #1d1a16;
+  --text-secondary: #574f45;
+  --text-faint: #625a4f;
+  --border-soft: rgba(29, 26, 22, 0.12);
+  --brand-accent: #a4552f;
+  --shadow-card: 0 1px 2px rgba(60, 45, 30, 0.08), 0 12px 28px -18px rgba(60, 45, 30, 0.25);
+  --shadow-raised: 0 16px 36px -18px rgba(60, 45, 30, 0.35);
+  --moon-lit: #f1e3bd;
+  --moon-dark: #4a4238;
+  --popover-bg: #2b2118;
+  --popover-text: #f5f1ea;
+  --popover-soft: #d9d1c5;
+  --popover-btn: rgba(245, 241, 234, 0.12);
+
+  --color-white: #0d0b08;
+  --color-black: #7a6c5a;
+  --color-slate-900: #fffdf8;
+  --color-slate-800: #efe8dc;
+  --color-slate-200: #3b352d;
+  --color-slate-100: #0d0b08;
+
+  --color-sky-200: #075985;
+  --color-sky-300: #0369a1;
+  --color-amber-200: #92400e;
+  --color-amber-300: #b45309;
+  --color-red-200: #991b1b;
+  --color-red-300: #b91c1c;
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #047857;
+  --color-orange-200: #9a3412;
+  --color-orange-300: #c2410c;
+  --color-purple-300: #7e22ce;
+  --color-rose-400: #be123c;
 }
 
 * {
@@ -58,6 +107,10 @@ body,
      estilo cosmético de centralização. */
   max-width: 100vw;
   overflow-x: hidden;
+  /* "clip" corta igual, mas sem transformar html/body/#root em áreas de
+     rolagem próprias: quem rola é a página (a barra do navegador recolhe
+     no celular e o toque no topo do iPhone volta ao início). */
+  overflow-x: clip;
 }
 
 body {
@@ -108,14 +161,77 @@ body {
   background: var(--card);
   border: 1px solid var(--border-soft);
   border-radius: 20px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-card);
 }
 
 .glass-strong {
   background: var(--card-raised);
   border: 1px solid var(--border-soft);
   border-radius: 20px;
-  box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-raised);
+}
+
+/* Foco visível pelo teclado em tudo que é clicável (antes dependia do
+   contorno padrão do navegador, quase invisível no fundo escuro). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Janelas nativas (<dialog>, componente Dialog). A caixa visível é o   */
+/* .dialog-panel; o <dialog> em si é transparente e só posiciona.       */
+/* ------------------------------------------------------------------ */
+dialog.app-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  width: calc(100% - 2rem);
+  max-width: var(--dialog-max, 28rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: visible;
+}
+dialog.app-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+dialog.app-dialog.clear-backdrop::backdrop {
+  background: transparent;
+}
+@media (max-width: 639.98px) {
+  /* No celular, as janelas longas sobem da base da tela. */
+  dialog.app-dialog.is-sheet {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    max-height: 88dvh;
+  }
+}
+.dialog-panel {
+  max-height: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--card-raised);
+  color: var(--text-primary);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-raised);
+}
+.dialog-panel.is-popover {
+  background: var(--popover-bg);
+  color: var(--popover-text);
+  border-color: transparent;
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.55);
+}
+.dialog-panel.is-popover .popover-soft {
+  color: var(--popover-soft);
+}
+.dialog-panel.is-popover .popover-btn {
+  background: var(--popover-btn);
+}
+/* Janela aberta: a página de trás não rola junto. */
+html:has(dialog.app-dialog[open]) {
+  overflow: hidden;
 }
 
 .text-shadow-soft {
@@ -135,13 +251,11 @@ body {
 }
 
 /* ------------------------------------------------------------------ */
-/* Popover de ajuda ("?") — usa cor fixa de alto contraste (branco no   */
-/* modo Padrão, café no modo Claro), deliberadamente diferente da       */
-/* paleta do resto do app. O conteúdo interno (children) foi escrito    */
-/* nos ~15 lugares que usam este componente assumindo fundo escuro      */
-/* (ex: <strong className="text-white/90">) — essa regra força esse     */
-/* destaque a herdar a cor certa do popover em vez de manter a cor      */
-/* pensada para outro fundo, sem precisar editar cada lugar.            */
+/* Ajuda ("i" dos cards e guia) — o popover do "i" usa a cor invertida  */
+/* do tema (--popover-*: creme no escuro, café no claro). O conteúdo    */
+/* (children) foi escrito nos cards com destaques como                   */
+/* <strong className="text-white/90">: esta regra faz o destaque herdar */
+/* a cor da janela, sem precisar editar cada lugar.                      */
 /* ------------------------------------------------------------------ */
 .info-popover-content strong,
 .info-popover-content b {

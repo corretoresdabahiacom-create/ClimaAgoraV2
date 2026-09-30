@@ -51,22 +51,31 @@ export function FavoriteCitiesBar({
             Math.abs(f.lat - currentWeather.lat) < 0.01 &&
             Math.abs(f.lon - currentWeather.lon) < 0.01;
           return (
-            <div key={f.id} className="snap-item shrink-0 relative group">
+            // Cada cidade: tocar no nome abre; o "×" ao lado remove. Antes o
+            // "×" só aparecia com o mouse por cima (sumia no celular e no
+            // teclado) e tinha 16 px.
+            <div
+              key={f.id}
+              className={`snap-item shrink-0 flex items-center rounded-full transition ${
+                isActive ? "bg-white/20 text-white" : "glass text-white/75"
+              }`}
+            >
               <button
+                type="button"
                 onClick={() => onSelect(f.lat, f.lon)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 transition ${
-                  isActive ? "bg-white/20 text-white" : "glass text-white/70"
-                }`}
+                aria-current={isActive ? "true" : undefined}
+                className="rounded-full pl-3.5 pr-1.5 py-1.5 text-xs font-semibold flex items-center gap-1.5"
               >
-                <Star className="w-3 h-3 fill-current" />
+                <Star className="w-3 h-3 fill-current" aria-hidden="true" />
                 {f.name}
               </button>
               <button
+                type="button"
                 onClick={() => onRemove(f.id)}
-                aria-label={`Remover ${f.name}`}
-                className="absolute -top-1.5 -right-1.5 bg-slate-800 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition"
+                aria-label={`Remover ${f.name} dos favoritos`}
+                className="w-6 h-6 mr-1 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-white/10"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           );
@@ -74,16 +83,21 @@ export function FavoriteCitiesBar({
 
         {currentWeather && (
           <button
+            type="button"
             onClick={handleAdd}
             disabled={isCurrentSaved}
-            className="snap-item shrink-0 glass rounded-full px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 text-white/70 disabled:opacity-50"
+            className="snap-item shrink-0 glass rounded-full px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 text-white/75 disabled:text-white/65"
           >
-            {isCurrentSaved ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
-            {isCurrentSaved ? "Salvar" : "Salvar cidade"}
+            {isCurrentSaved ? <Check className="w-3 h-3" aria-hidden="true" /> : <Plus className="w-3 h-3" aria-hidden="true" />}
+            {isCurrentSaved ? "Cidade salva" : "Salvar cidade"}
           </button>
         )}
       </div>
-      {feedback && <p className="text-[11px] text-amber-300 mt-1.5 px-1">{feedback}</p>}
+      {feedback && (
+        <p role="status" className="text-xs text-amber-300 mt-1.5 px-1">
+          {feedback}
+        </p>
+      )}
     </div>
   );
 }

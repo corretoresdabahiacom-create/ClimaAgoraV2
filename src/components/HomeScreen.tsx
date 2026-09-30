@@ -100,6 +100,18 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
   // Ar (que ficam lado a lado, em meia largura): o painel abre embaixo
   // dos dois, na largura inteira, para os gráficos caberem.
   const [compareMetric, setCompareMetric] = useState<"uv" | "aqi" | null>(null);
+  // Card "Comparar períodos": aberto pelo próprio título ou pelo botão
+  // "Comparar outras datas" de "Neste dia", que também rola até ele.
+  const [periodsOpen, setPeriodsOpen] = useState(false);
+  const openPeriods = () => {
+    setPeriodsOpen(true);
+    requestAnimationFrame(() => {
+      const card = document.getElementById("comparar-periodos");
+      const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      card?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+      card?.querySelector<HTMLElement>("button[aria-expanded]")?.focus({ preventScroll: true });
+    });
+  };
   const toggleCompare = (m: "uv" | "aqi") => setCompareMetric((cur) => (cur === m ? null : m));
 
   const streak = useStreak(weather ? user.uid : null, user.data);
@@ -190,7 +202,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
 
       {!loading && error && !weather && (
         <div className="relative flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-          <MapPinOff className="w-8 h-8 text-white/58" />
+          <MapPinOff className="w-8 h-8 text-white/65" />
           <p className="text-sm text-white/70">{error}</p>
           <SearchOnlyBar onSearch={searchCity} busy={searchBusy} />
           <div className="w-full max-w-xs text-left">
@@ -223,7 +235,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
           />
           <HourlyForecast hourly={weather.hourly} />
           <InmetSatelliteCard />
-          <OnThisDayCard lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
+          <OnThisDayCard lat={weather.lat} lon={weather.lon} onCompare={openPeriods} />
           <AlertsPanel alerts={alerts} available={alertsAvailable} />
           <TriggeredAlertsBanner alerts={triggeredAlerts} />
           <SunArcCard sunrise={weather.sunrise} sunset={weather.sunset} lat={weather.lat} lon={weather.lon} />
@@ -247,7 +259,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
             <div className="px-5 mt-3">
               <div className="glass rounded-3xl p-4 animate-fade-in">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide">
+                  <p className="text-xs font-semibold text-white/60 uppercase tracking-wide">
                     {compareMetric === "uv" ? "Comparar Índice UV" : "Comparar Qualidade do Ar"}
                   </p>
                   <button
@@ -279,8 +291,14 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
           <ForecastPeriodSelector value={forecastDays} onChange={changeForecastDays} />
           <DailyForecast daily={weather.daily} isAdmin={user.role === "admin"} />
           <SeasonCard />
-          <CustomPeriodExplorer lat={weather.lat} lon={weather.lon} isAdmin={user.role === "admin"} />
-          <MoonPhaseCard />
+          <CustomPeriodExplorer
+            lat={weather.lat}
+            lon={weather.lon}
+            isAdmin={user.role === "admin"}
+            expanded={periodsOpen}
+            onToggle={() => setPeriodsOpen((o) => !o)}
+          />
+          <MoonPhaseCard southern={weather.lat < 0} />
           <TideCard lat={weather.lat} lon={weather.lon} />
           <AlertPreferencesCard prefs={alertPrefs} onSave={savePreferences} />
           <PushNotificationCard status={pushStatus} onEnable={enablePush} onDisable={disablePush} />
@@ -309,7 +327,7 @@ function SearchOnlyBar({ onSearch, busy }: { onSearch: (q: string) => void; busy
       <input
         name="city"
         placeholder="Buscar cidade"
-        className="bg-transparent outline-none text-sm flex-1 py-1.5 placeholder:text-white/58"
+        className="bg-transparent outline-none text-sm flex-1 py-1.5 placeholder:text-white/65"
       />
       <button
         type="submit"

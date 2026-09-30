@@ -118,7 +118,7 @@ export function WeatherHero({
           </div>
           <div className="text-right pt-2">
             <div className="text-sm font-semibold">{info.label}</div>
-            <div className="text-[11.5px] text-[var(--text-secondary)] mt-1 leading-relaxed">
+            <div className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
               Máx {Math.round(weather.tempMax)}° · Mín {Math.round(weather.tempMin)}°
               <br />
               Sensação {Math.round(weather.feelsLike)}°
@@ -128,7 +128,7 @@ export function WeatherHero({
 
         <TemperatureTrend hourly={weather.hourly} />
 
-        <div className="flex items-center gap-1 text-[10.5px] text-[var(--text-faint)] mt-3">
+        <div className="flex items-center gap-1 text-xs text-[var(--text-faint)] mt-3">
           <RefreshCw className="w-3 h-3" />
           Atualizado {timeAgo(weather.fetchedAt)} · {sourceLabel}
         </div>

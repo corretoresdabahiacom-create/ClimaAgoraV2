@@ -20,9 +20,9 @@ export function PushNotificationCard({ status, onEnable, onDisable }: Props) {
     status === "enabled" ? (
       <BellRing className="w-5 h-5 text-emerald-300" />
     ) : status === "denied" ? (
-      <BellOff className="w-5 h-5 text-white/45" />
+      <BellOff className="w-5 h-5 text-white/65" />
     ) : status === "unsupported" ? (
-      <BellOff className="w-5 h-5 text-white/35" />
+      <BellOff className="w-5 h-5 text-white/65" />
     ) : (
       <Bell className="w-5 h-5 text-white/60" />
     );
@@ -79,7 +79,7 @@ export function PushNotificationCard({ status, onEnable, onDisable }: Props) {
         {(status === "enabled" || status === "default" || status === "disabled") && (
           <button
             onClick={() => setShowRisk((s) => !s)}
-            className="flex items-center gap-1.5 text-[10.5px] text-amber-300/80 mt-3"
+            className="flex items-center gap-1.5 text-xs text-amber-300 mt-3"
           >
             <TriangleAlert className="w-3 h-3" />
             {status === "disabled" ? "O que você deixa de receber" : "Sobre os riscos desta funcionalidade"}
@@ -87,7 +87,7 @@ export function PushNotificationCard({ status, onEnable, onDisable }: Props) {
         )}
 
         {showRisk && (
-          <div className="text-[11px] text-white/60 leading-relaxed mt-2 pt-2 border-t border-white/8 animate-fade-in">
+          <div className="text-xs text-white/60 leading-relaxed mt-2 pt-2 border-t border-white/8 animate-fade-in">
             {status === "disabled" && (
               <p className="mb-2">
                 <strong className="text-white/80">Com as notificações desativadas, você não

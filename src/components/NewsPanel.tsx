@@ -55,12 +55,12 @@ export function NewsPanel({ city, state }: { city: string; state: string }) {
           onClick={() => setExpanded((e) => !e)}
           className="w-full flex items-center gap-2 mb-3"
         >
-          <Newspaper className="w-4 h-4 text-white/50" />
-          <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide flex-1 text-left">
+          <Newspaper className="w-4 h-4 text-white/65" />
+          <p className="text-xs font-semibold text-white/65 uppercase tracking-wide flex-1 text-left">
             {label}
           </p>
           <ChevronDown
-            className={`w-4 h-4 text-white/45 transition-transform ${expanded ? "rotate-180" : ""}`}
+            className={`w-4 h-4 text-white/65 transition-transform ${expanded ? "rotate-180" : ""}`}
           />
         </button>
 
@@ -77,7 +77,7 @@ export function NewsPanel({ city, state }: { city: string; state: string }) {
                 <p className="text-sm text-white/85 leading-snug group-hover:text-white">
                   {item.title}
                 </p>
-                <p className="text-[11px] text-white/58 mt-1">
+                <p className="text-xs text-white/65 mt-1">
                   {item.source} · {timeAgo(item.publishedAt)}
                 </p>
               </div>
@@ -89,13 +89,13 @@ export function NewsPanel({ city, state }: { city: string; state: string }) {
         {!expanded && news.length > 2 && (
           <button
             onClick={() => setExpanded(true)}
-            className="text-[11px] text-sky-300 font-semibold mt-2"
+            className="text-xs text-sky-300 font-semibold mt-2"
           >
             Ver mais {news.length - 2} notícia{news.length - 2 > 1 ? "s" : ""}
           </button>
         )}
 
-        <p className="text-[10px] text-white/60 mt-3">
+        <p className="text-xs text-white/60 mt-3">
           Notícias via{" "}
           <a href="https://newsdata.io/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
             NewsData.io

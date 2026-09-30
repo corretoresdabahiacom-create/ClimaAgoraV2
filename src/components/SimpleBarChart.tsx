@@ -60,7 +60,7 @@ export function SimpleBarChart({
                 ) : (
                   <>
                     {d.value != null && d.value > 0 && (
-                      <span className="text-[7px] text-white/55 mb-0.5 whitespace-nowrap">
+                      <span className="text-xs text-white/65 mb-0.5 whitespace-nowrap">
                         {d.value.toFixed(decimals)}
                       </span>
                     )}
@@ -75,7 +75,7 @@ export function SimpleBarChart({
                 )}
               </div>
               <span
-                className={`text-[8px] mt-1.5 whitespace-nowrap ${selected ? "text-white font-semibold" : "text-white/50"}`}
+                className={`text-xs mt-1.5 whitespace-nowrap ${selected ? "text-white font-semibold" : "text-white/65"}`}
                 style={
                   dense
                     ? { transform: "rotate(-55deg)", transformOrigin: "top right", marginTop: 6 }

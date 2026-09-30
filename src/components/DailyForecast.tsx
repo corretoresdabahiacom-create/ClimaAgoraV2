@@ -26,7 +26,7 @@ export function DailyForecast({ daily, isAdmin }: { daily: DailyPoint[]; isAdmin
   return (
     <div className="px-5 mt-5">
       <div className="glass rounded-3xl p-4">
-        <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide mb-2">
+        <p className="text-xs font-semibold text-white/65 uppercase tracking-wide mb-2">
           Previsão de {daily.length} dias
         </p>
         <div className="flex flex-col divide-y divide-white/8">
@@ -46,7 +46,7 @@ export function DailyForecast({ daily, isAdmin }: { daily: DailyPoint[]; isAdmin
                 <div className="flex items-center gap-3">
                   <span className="w-9 font-medium capitalize">{label}</span>
                   <Icon className="w-5 h-5 shrink-0" />
-                  <span className="w-9 text-right text-white/50">
+                  <span className="w-9 text-right text-white/65">
                     {Math.round(d.tempMin)}°
                   </span>
                   <div className="flex-1 h-1.5 rounded-full bg-black/25 relative overflow-hidden">
@@ -58,7 +58,7 @@ export function DailyForecast({ daily, isAdmin }: { daily: DailyPoint[]; isAdmin
                   <span className="w-9 font-semibold">{Math.round(d.tempMax)}°</span>
                   {isAdmin && (
                     <span
-                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
+                      className={`text-xs font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
                         d.source === "inmet"
                           ? "bg-emerald-500/20 text-emerald-300"
                           : "bg-sky-500/20 text-sky-300"
@@ -73,7 +73,7 @@ export function DailyForecast({ daily, isAdmin }: { daily: DailyPoint[]; isAdmin
                     </span>
                   )}
                 </div>
-                <p className="text-[10.5px] text-sky-300/80 pl-[76px]">
+                <p className="text-xs text-sky-300 pl-[76px]">
                   💧 {d.precipitationProbability != null ? `${Math.round(d.precipitationProbability)}%` : "—"} de chance ·{" "}
                   {d.precipitationSum != null ? `${d.precipitationSum.toFixed(1)}mm` : "— mm"} previstos
                 </p>

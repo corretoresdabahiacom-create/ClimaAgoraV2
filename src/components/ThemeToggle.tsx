@@ -6,7 +6,7 @@ export function ThemeToggle({ theme, onChange }: { theme: Theme; onChange: (t: T
     <div className="glass rounded-full p-0.5 flex gap-0.5 shrink-0">
       <button
         onClick={() => onChange("dark")}
-        aria-label="Tema padrão (escuro)"
+        aria-label="Tema escuro"
         aria-pressed={theme === "dark"}
         className={`p-1.5 sm:p-2 rounded-full transition ${
           theme === "dark" ? "bg-[var(--clay)] text-white" : "text-[var(--text-secondary)]"

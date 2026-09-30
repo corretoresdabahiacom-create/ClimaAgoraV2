@@ -4,8 +4,8 @@
   "description": "Clima, tempo, maré e alertas oficiais do INMET e Open-Meteo.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#1c1a17",
+  "theme_color": "#1c1a17",
   "orientation": "portrait",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

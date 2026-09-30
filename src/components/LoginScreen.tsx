@@ -119,7 +119,7 @@ export function LoginScreen() {
             <CloudSun className="w-8 h-8" strokeWidth={1.5} />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">ClimaAgora</h1>
-          <p className="text-sm text-white/50">Clima e alertas oficiais, sem enrolação.</p>
+          <p className="text-sm text-white/65">Clima e alertas oficiais, sem enrolação.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="glass rounded-3xl p-6 flex flex-col gap-4">
@@ -128,7 +128,7 @@ export function LoginScreen() {
               type="button"
               onClick={() => setMode("signin")}
               className={`flex-1 py-2 rounded-full text-sm font-semibold transition ${
-                mode === "signin" ? "bg-white/15 text-white" : "text-white/50"
+                mode === "signin" ? "bg-white/15 text-white" : "text-white/65"
               }`}
             >
               Entrar
@@ -137,7 +137,7 @@ export function LoginScreen() {
               type="button"
               onClick={() => setMode("signup")}
               className={`flex-1 py-2 rounded-full text-sm font-semibold transition ${
-                mode === "signup" ? "bg-white/15 text-white" : "text-white/50"
+                mode === "signup" ? "bg-white/15 text-white" : "text-white/65"
               }`}
             >
               Criar conta
@@ -145,19 +145,19 @@ export function LoginScreen() {
           </div>
 
           <label className="flex items-center gap-3 bg-black/20 rounded-xl px-4 py-3">
-            <Mail className="w-4 h-4 text-white/58" />
+            <Mail className="w-4 h-4 text-white/65" />
             <input
               type="email"
               required
               placeholder="E-mail"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="bg-transparent outline-none text-sm flex-1 placeholder:text-white/58"
+              className="bg-transparent outline-none text-sm flex-1 placeholder:text-white/65"
             />
           </label>
 
           <label className="flex items-center gap-3 bg-black/20 rounded-xl px-4 py-3">
-            <Lock className="w-4 h-4 text-white/58" />
+            <Lock className="w-4 h-4 text-white/65" />
             <input
               type="password"
               required
@@ -166,7 +166,7 @@ export function LoginScreen() {
               placeholder={mode === "signup" ? `Senha (mínimo ${MIN_PASSWORD} caracteres)` : "Senha"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="bg-transparent outline-none text-sm flex-1 placeholder:text-white/58"
+              className="bg-transparent outline-none text-sm flex-1 placeholder:text-white/65"
             />
           </label>
 
@@ -175,7 +175,7 @@ export function LoginScreen() {
               type="button"
               onClick={handleForgotPassword}
               disabled={resetting}
-              className="self-end text-xs text-white/50 underline underline-offset-2 -mt-1 disabled:opacity-50"
+              className="self-end text-xs text-white/65 underline underline-offset-2 -mt-1 disabled:opacity-50"
             >
               {resetting ? "Enviando..." : "Esqueci minha senha"}
             </button>
@@ -217,7 +217,7 @@ export function LoginScreen() {
 
           <div className="flex items-center gap-3 my-1">
             <div className="h-px bg-white/10 flex-1" />
-            <span className="text-[11px] text-white/48">ou</span>
+            <span className="text-xs text-white/65">ou</span>
             <div className="h-px bg-white/10 flex-1" />
           </div>
 

@@ -50,7 +50,7 @@ const EMPTY_FORM = {
 };
 
 export function AdminScreen({ currentUser, onBack }: Props) {
-  const [tab, setTab] = useState<"dashboard" | "ads" | "broadcast" | "users">("dashboard");
+  const [tab, setTab] = useState<AdminTab>("dashboard");
   const [usersPresetFilter, setUsersPresetFilter] = useState<"all" | "online" | "week" | "inactive30">("all");
 
   function goToUsersFiltered(filter: "all" | "online" | "week" | "inactive30") {
@@ -65,34 +65,48 @@ export function AdminScreen({ currentUser, onBack }: Props) {
         className="relative flex items-center gap-3 px-5"
         style={{ paddingTop: "max(3.5rem, env(safe-area-inset-top))" }}
       >
-        <button onClick={onBack} className="glass rounded-full p-2" aria-label="Voltar">
-          <ArrowLeft className="w-4 h-4" />
+        <button type="button" onClick={onBack} className="glass rounded-full p-2" aria-label="Voltar">
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         </button>
         <h1 className="font-bold text-lg">Painel Admin</h1>
       </div>
 
-      <div className="relative flex gap-1.5 px-5 mt-5 overflow-x-auto">
-        <TabButton active={tab === "dashboard"} onClick={() => setTab("dashboard")} icon={LayoutDashboard}>
-          Dashboard
-        </TabButton>
-        <TabButton active={tab === "ads"} onClick={() => setTab("ads")} icon={Megaphone}>
-          Anúncios
-        </TabButton>
-        <TabButton active={tab === "broadcast"} onClick={() => setTab("broadcast")} icon={Radio}>
-          Notificar
-        </TabButton>
-        <TabButton active={tab === "users"} onClick={() => setTab("users")} icon={Users}>
-          Usuários
-        </TabButton>
+      {/* Abas em grade de 4 colunas: cabem inteiras no celular (antes a
+          última ficava cortada numa linha que rolava para o lado). */}
+      <div className="px-5 mt-5">
+        <div
+          role="tablist"
+          aria-label="Seções do painel"
+          className="glass rounded-2xl p-1 grid grid-cols-4 gap-1"
+          onKeyDown={(e) => {
+            const order = TABS.map((t) => t.id);
+            const i = order.indexOf(tab);
+            let next: number | null = null;
+            if (e.key === "ArrowRight") next = (i + 1) % order.length;
+            else if (e.key === "ArrowLeft") next = (i - 1 + order.length) % order.length;
+            else if (e.key === "Home") next = 0;
+            else if (e.key === "End") next = order.length - 1;
+            if (next == null) return;
+            e.preventDefault();
+            setTab(order[next]);
+            document.getElementById(`admin-tab-${order[next]}`)?.focus();
+          }}
+        >
+          {TABS.map((t) => (
+            <TabButton key={t.id} id={t.id} active={tab === t.id} onClick={() => setTab(t.id)} icon={t.icon}>
+              {t.label}
+            </TabButton>
+          ))}
+        </div>
       </div>
 
-      <div className="relative mt-5 px-5">
+      <div className="relative mt-5 px-5" role="tabpanel" id="admin-painel" aria-labelledby={`admin-tab-${tab}`}>
         {tab === "dashboard" && <DashboardTab onSelectSegment={goToUsersFiltered} />}
         {tab === "ads" && <AdsManager currentUser={currentUser} />}
         {tab === "broadcast" && <BroadcastManager currentUser={currentUser} />}
         {tab === "users" && (
           <>
-            <p className="text-[11px] text-white/45 mb-3 leading-relaxed">
+            <p className="text-xs text-white/65 mb-3 leading-relaxed">
               Para promover um usuário a administrador, atualize manualmente o campo{" "}
               <code className="bg-black/30 px-1 rounded">role</code> para{" "}
               <code className="bg-black/30 px-1 rounded">"admin"</code> no Firestore
@@ -107,12 +121,23 @@ export function AdminScreen({ currentUser, onBack }: Props) {
   );
 }
 
+type AdminTab = "dashboard" | "ads" | "broadcast" | "users";
+
+const TABS: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "ads", label: "Anúncios", icon: Megaphone },
+  { id: "broadcast", label: "Notificar", icon: Radio },
+  { id: "users", label: "Usuários", icon: Users },
+];
+
 function TabButton({
+  id,
   active,
   onClick,
   icon: Icon,
   children,
 }: {
+  id: AdminTab;
   active: boolean;
   onClick: () => void;
   icon: React.ComponentType<{ className?: string }>;
@@ -120,13 +145,19 @@ function TabButton({
 }) {
   return (
     <button
+      type="button"
+      role="tab"
+      id={`admin-tab-${id}`}
+      aria-selected={active}
+      aria-controls="admin-painel"
+      tabIndex={active ? 0 : -1}
       onClick={onClick}
-      className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition shrink-0 ${
-        active ? "bg-white/15 text-white" : "text-white/60"
+      className={`min-w-0 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-1 py-2 rounded-xl text-xs font-semibold transition ${
+        active ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/5"
       }`}
     >
-      <Icon className="w-3.5 h-3.5" />
-      {children}
+      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+      <span className="truncate max-w-full">{children}</span>
     </button>
   );
 }
@@ -252,7 +283,7 @@ function DashboardTab({
   if (loading) {
     return (
       <div className="flex justify-center py-10">
-        <Loader2 className="w-5 h-5 animate-spin text-white/50" />
+        <Loader2 className="w-5 h-5 animate-spin text-white/65" />
       </div>
     );
   }
@@ -260,7 +291,7 @@ function DashboardTab({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 px-1">
-        <p className="text-[11px] text-white/60">
+        <p className="text-xs text-white/60">
           Toque em um card para ver, filtrar e enviar mensagem para os usuários daquele grupo.
           {countsAt &&
             ` Números de ${new Date(countsAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`}
@@ -293,7 +324,7 @@ function DashboardTab({
         <StatCard label="Anúncios ativos" value={totalAds} sub={`máx. ${MAX_ACTIVE_ADS}`} />
       </div>
 
-      <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide mt-2 px-1">
+      <p className="text-xs font-semibold text-white/60 uppercase tracking-wide mt-2 px-1">
         Status das Fontes de Dado
       </p>
       <div className="grid grid-cols-2 gap-3">
@@ -312,7 +343,7 @@ function DashboardTab({
                         : "bg-red-400 animate-pulse"
                   }`}
                 />
-                <p className="text-[10px] font-semibold text-white/60 uppercase tracking-wide">
+                <p className="text-xs font-semibold text-white/60 uppercase tracking-wide">
                   {label}
                 </p>
               </div>
@@ -320,7 +351,7 @@ function DashboardTab({
                 {status === null ? "Sem falha registrada" : status.isUp ? "No ar" : "Fora do ar"}
               </p>
               {status && (
-                <p className="text-[10px] text-white/45 mt-1">
+                <p className="text-xs text-white/65 mt-1">
                   Desde {new Date(status.lastChangeAt).toLocaleString("pt-BR")}
                 </p>
               )}
@@ -328,12 +359,12 @@ function DashboardTab({
           );
         })}
       </div>
-      <p className="text-[10px] text-white/40 px-1">
+      <p className="text-xs text-white/65 px-1">
         Verificado automaticamente a cada consulta real de clima — você é notificado por
         push assim que uma fonte cair ou voltar.
       </p>
 
-      <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide mt-2 px-1">
+      <p className="text-xs font-semibold text-white/60 uppercase tracking-wide mt-2 px-1">
         Últimas ações do admin
       </p>
       <div className="glass rounded-2xl p-4">
@@ -380,12 +411,12 @@ function StatCard({
     >
       <div className="flex items-center gap-1.5 mb-1">
         {live && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />}
-        <p className={`text-[10px] font-semibold uppercase tracking-wide ${warn ? "text-amber-300/80" : "text-white/60"}`}>
+        <p className={`text-xs font-semibold uppercase tracking-wide ${warn ? "text-amber-300" : "text-white/60"}`}>
           {label}
         </p>
       </div>
       <p className={`text-3xl font-thin ${warn ? "text-amber-200" : ""}`}>{value ?? "—"}</p>
-      <p className="text-[10px] text-white/45 mt-1">{sub}</p>
+      <p className="text-xs text-white/65 mt-1">{sub}</p>
     </Wrapper>
   );
 }
@@ -486,8 +517,8 @@ function AdsManager({ currentUser }: { currentUser: AppUser }) {
                 key={t}
                 type="button"
                 onClick={() => setForm((f) => ({ ...f, type: t }))}
-                className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold ${
-                  form.type === t ? "bg-white/15 text-white" : "text-white/55"
+                className={`flex-1 py-1.5 rounded-full text-xs font-semibold ${
+                  form.type === t ? "bg-white/15 text-white" : "text-white/65"
                 }`}
               >
                 {t === "text" ? "Texto" : t === "banner" ? "Banner" : "Misto"}
@@ -541,27 +572,27 @@ function AdsManager({ currentUser }: { currentUser: AppUser }) {
             <div key={ad.id} className="glass rounded-2xl p-3 flex items-center gap-3">
               {ad.imageUrl && (
                 <div
-                  className="w-14 h-14 rounded-xl bg-cover bg-center shrink-0 bg-white/5 no-invert"
+                  className="w-14 h-14 rounded-xl bg-cover bg-center shrink-0 bg-white/5"
                   style={isSafeHttpsUrl(ad.imageUrl) ? { backgroundImage: `url(${JSON.stringify(ad.imageUrl)})` } : undefined}
                 />
               )}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold truncate">{ad.title}</p>
-                <p className="text-xs text-white/58 truncate">{ad.description}</p>
+                <p className="text-xs text-white/65 truncate">{ad.description}</p>
               </div>
 
               {confirmDeleteId === ad.id ? (
                 <div className="flex items-center gap-1.5 shrink-0 animate-fade-in">
-                  <span className="text-[11px] text-white/60">Excluir?</span>
+                  <span className="text-xs text-white/60">Excluir?</span>
                   <button
                     onClick={() => removeAd(ad.id)}
-                    className="bg-red-500/80 text-white text-[11px] font-semibold rounded-full px-2.5 py-1.5"
+                    className="bg-red-500/80 text-white text-xs font-semibold rounded-full px-2.5 py-1.5"
                   >
                     Sim
                   </button>
                   <button
                     onClick={() => setConfirmDeleteId(null)}
-                    className="glass rounded-full px-2.5 py-1.5 text-[11px] text-white/60"
+                    className="glass rounded-full px-2.5 py-1.5 text-xs text-white/60"
                   >
                     Não
                   </button>
@@ -569,7 +600,7 @@ function AdsManager({ currentUser }: { currentUser: AppUser }) {
               ) : (
                 <>
                   <button onClick={() => toggleActive(ad)} className="glass rounded-full p-2 shrink-0" aria-label={ad.active ? "Desativar" : "Ativar"}>
-                    {ad.active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5 text-white/58" />}
+                    {ad.active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5 text-white/65" />}
                   </button>
                   <button onClick={() => setConfirmDeleteId(ad.id)} className="glass rounded-full p-2 shrink-0" aria-label="Excluir">
                     <Trash2 className="w-3.5 h-3.5 text-red-300" />
@@ -578,7 +609,7 @@ function AdsManager({ currentUser }: { currentUser: AppUser }) {
               )}
             </div>
           ))}
-        {ads.length === 0 && <p className="text-center text-sm text-white/52 py-8">Nenhum anúncio cadastrado ainda.</p>}
+        {ads.length === 0 && <p className="text-center text-sm text-white/65 py-8">Nenhum anúncio cadastrado ainda.</p>}
       </div>
     </div>
   );
@@ -597,7 +628,7 @@ function Input({
 }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] text-white/60 font-medium">{label}</span>
+      <span className="text-xs text-white/60 font-medium">{label}</span>
       <input
         value={value}
         required={required}
@@ -646,23 +677,23 @@ function BroadcastManager({ currentUser }: { currentUser: AppUser }) {
       <div className="flex gap-1 p-1 bg-black/25 rounded-full">
         <button
           onClick={() => setMode("all")}
-          className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold ${
-            mode === "all" ? "bg-white/15 text-white" : "text-white/55"
+          className={`flex-1 py-1.5 rounded-full text-xs font-semibold ${
+            mode === "all" ? "bg-white/15 text-white" : "text-white/65"
           }`}
         >
           Notificar todos
         </button>
         <button
           onClick={() => setMode("select")}
-          className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold ${
-            mode === "select" ? "bg-white/15 text-white" : "text-white/55"
+          className={`flex-1 py-1.5 rounded-full text-xs font-semibold ${
+            mode === "select" ? "bg-white/15 text-white" : "text-white/65"
           }`}
         >
           Selecionar destinatários
         </button>
       </div>
 
-      <p className="text-[11px] text-white/50 leading-relaxed px-1">
+      <p className="text-xs text-white/65 leading-relaxed px-1">
         Isto é uma notificação DENTRO DO APP (banner na Home). Para chegar mesmo
         com o celular fechado, use o card de Notificações Push (alertas
         automáticos do INMET) — mensagens daqui não acordam o celular.
@@ -695,12 +726,12 @@ function BroadcastManager({ currentUser }: { currentUser: AppUser }) {
       )}
 
       <div>
-        <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide mb-2">Histórico</p>
+        <p className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-2">Histórico</p>
         <div className="flex flex-col gap-2">
           {history.map((b) => (
             <div key={b.id} className="glass rounded-xl p-3">
               <p className="text-sm">{b.message}</p>
-              <p className="text-[10px] text-white/45 mt-1">
+              <p className="text-xs text-white/65 mt-1">
                 {new Date(b.createdAt).toLocaleString("pt-BR")}
                 {b.targetUids && b.targetUids.length > 0
                   ? ` · ${b.targetUids.length} destinatário${b.targetUids.length > 1 ? "s" : ""} específico${b.targetUids.length > 1 ? "s" : ""}`
@@ -708,7 +739,7 @@ function BroadcastManager({ currentUser }: { currentUser: AppUser }) {
               </p>
             </div>
           ))}
-          {history.length === 0 && <p className="text-xs text-white/52">Nenhum aviso enviado ainda.</p>}
+          {history.length === 0 && <p className="text-xs text-white/65">Nenhum aviso enviado ainda.</p>}
         </div>
       </div>
     </div>

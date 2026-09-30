@@ -75,7 +75,7 @@ export function HealthAlertsCard({
       <div className="glass rounded-3xl p-4">
         <div className="flex items-center gap-2 mb-3">
           <Activity className="w-4 h-4 text-white/60" />
-          <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide">
+          <p className="text-xs font-semibold text-white/60 uppercase tracking-wide">
             Alerta de Arboviroses · {data.city}
           </p>
         </div>
@@ -91,17 +91,17 @@ export function HealthAlertsCard({
                 <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold">{DISEASE_LABELS[a.disease]}</p>
-                  <p className="text-[11px] text-white/55">
+                  <p className="text-xs text-white/65">
                     {a.casesReported ?? "—"} casos notificados · {a.incidencePer100k ?? "—"}/100mil hab.
                   </p>
                 </div>
-                <span className={`text-[10px] font-bold ${style.text} shrink-0`}>{a.levelLabel}</span>
+                <span className={`text-xs font-bold ${style.text} shrink-0`}>{a.levelLabel}</span>
               </div>
             );
           })}
         </div>
 
-        <p className="text-[10px] text-white/45 mt-3">
+        <p className="text-xs text-white/65 mt-3">
           Dados reais · {data.source} · Semana epidemiológica {data.alerts[0]?.epidemiologicalWeek}
         </p>
       </div>

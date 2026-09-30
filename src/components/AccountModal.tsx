@@ -9,7 +9,7 @@ import {
   signOut,
 } from "../lib/firebase";
 import { deleteMyAccount } from "../lib/accountDeletion";
-import { useDialogFocus } from "../lib/useDialogFocus";
+import { Dialog } from "./Dialog";
 import { TermsModal } from "./TermsModal";
 
 // "Minha conta": e-mail, sair e excluir a conta (LGPD, direito de
@@ -34,7 +34,6 @@ export function AccountModal({ isAdmin = false, onClose }: { isAdmin?: boolean; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showTerms, setShowTerms] = useState(false);
-  const dialogRef = useDialogFocus<HTMLDivElement>(onClose, !busy && !showTerms);
 
   async function confirmAndDelete(e: React.FormEvent) {
     e.preventDefault();
@@ -66,140 +65,134 @@ export function AccountModal({ isAdmin = false, onClose }: { isAdmin?: boolean; 
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[80] bg-black/60 flex items-end sm:items-center justify-center p-4"
-      onClick={() => !busy && onClose()}
+    <Dialog
+      onClose={onClose}
+      canClose={!busy}
+      labelledBy="minha-conta-titulo"
+      maxWidth="24rem"
+      sheet
+      className="rounded-t-3xl sm:rounded-3xl p-5 flex flex-col gap-4 animate-fade-in"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="minha-conta-titulo"
-        tabIndex={-1}
-        className="glass-strong w-full max-w-sm rounded-3xl p-5 flex flex-col gap-4 animate-fade-in outline-none"
-        style={{ background: "var(--bg)" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-            <UserRound className="w-5 h-5" strokeWidth={1.5} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h2 id="minha-conta-titulo" className="font-bold text-base">
-              Minha conta
-            </h2>
-            <p className="text-xs text-white/65 truncate">{user?.email}</p>
-          </div>
-          <button
-            onClick={onClose}
-            disabled={busy}
-            aria-label="Fechar"
-            className="rounded-full p-2 -m-1 text-white/70 hover:bg-white/10"
-          >
-            <X className="w-5 h-5" />
-          </button>
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+          <UserRound className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
         </div>
-
-        {step === "menu" && (
-          <>
-            <p className="text-xs text-white/65">
-              Entrada com {usesPassword ? "e-mail e senha" : "conta Google"}.
-            </p>
-            <button
-              onClick={() => signOut()}
-              className="flex items-center justify-center gap-2 bg-white/10 rounded-xl py-3 text-sm font-semibold"
-            >
-              <LogOut className="w-4 h-4" />
-              Sair da conta
-            </button>
-            <button
-              onClick={() => setShowTerms(true)}
-              className="flex items-center justify-center gap-2 bg-white/5 rounded-xl py-3 text-sm font-medium"
-            >
-              <ScrollText className="w-4 h-4" />
-              Termos e privacidade
-            </button>
-            <p className="text-xs text-white/65 leading-relaxed">
-              Pedidos sobre os seus dados pessoais (LGPD): canal do encarregado,{" "}
-              <a href="mailto:admmeuarmazem@gmail.com" className="text-sky-300 underline">
-                admmeuarmazem@gmail.com
-              </a>
-              .
-            </p>
-
-            <div className="border-t border-white/10 pt-4 flex flex-col gap-2">
-              <p className="text-sm font-semibold">Excluir minha conta</p>
-              {isAdmin ? (
-                <p className="text-xs text-white/65 leading-relaxed">
-                  Conta de administrador não pode ser excluída pelo app. Tire o papel de admin no
-                  console do Firebase antes.
-                </p>
-              ) : (
-                <>
-                  <p className="text-xs text-white/65 leading-relaxed">
-                    Apaga para sempre o seu cadastro, as cidades favoritas, as preferências de alerta,
-                    as conquistas e as notificações deste e dos outros aparelhos.
-                  </p>
-                  <button
-                    onClick={() => setStep("confirm")}
-                    className="flex items-center justify-center gap-2 border border-red-400/40 text-red-200 rounded-xl py-3 text-sm font-semibold"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    Excluir minha conta
-                  </button>
-                </>
-              )}
-            </div>
-          </>
-        )}
-
-        {step === "confirm" && (
-          <form onSubmit={confirmAndDelete} className="flex flex-col gap-3">
-            <p className="text-sm text-white/85 leading-relaxed">
-              Tem certeza? A exclusão <strong>não pode ser desfeita</strong>. Para confirmar que é você,{" "}
-              {usesPassword ? "digite a sua senha." : "confirme com a sua conta Google."}
-            </p>
-            {usesPassword && (
-              <input
-                type="password"
-                autoFocus
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Sua senha"
-                aria-label="Sua senha"
-                className="bg-black/25 rounded-xl px-4 py-3 text-sm outline-none border border-white/10 focus:border-white/30"
-              />
-            )}
-            {error && (
-              <p role="alert" className="text-xs text-red-300 bg-red-500/10 rounded-lg px-3 py-2">
-                {error}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={busy}
-              className="flex items-center justify-center gap-2 bg-red-500/85 text-white rounded-xl py-3 text-sm font-semibold disabled:opacity-60"
-            >
-              {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-              {usesPassword ? "Excluir para sempre" : "Confirmar com Google e excluir"}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setStep("menu");
-                setError(null);
-                setPassword("");
-              }}
-              className="text-sm text-white/70 py-2"
-            >
-              Cancelar
-            </button>
-          </form>
-        )}
+        <div className="flex-1 min-w-0">
+          <h2 id="minha-conta-titulo" className="font-bold text-base">
+            Minha conta
+          </h2>
+          <p className="text-xs text-white/65 truncate">{user?.email}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          aria-label="Fechar"
+          className="rounded-full p-2 -m-1 text-white/70 hover:bg-white/10"
+        >
+          <X className="w-5 h-5" />
+        </button>
       </div>
+
+      {step === "menu" && (
+        <>
+          <p className="text-xs text-white/65">
+            Entrada com {usesPassword ? "e-mail e senha" : "conta Google"}.
+          </p>
+          <button
+            onClick={() => signOut()}
+            className="flex items-center justify-center gap-2 bg-white/10 rounded-xl py-3 text-sm font-semibold"
+          >
+            <LogOut className="w-4 h-4" />
+            Sair da conta
+          </button>
+          <button
+            onClick={() => setShowTerms(true)}
+            className="flex items-center justify-center gap-2 bg-white/5 rounded-xl py-3 text-sm font-medium"
+          >
+            <ScrollText className="w-4 h-4" />
+            Termos e privacidade
+          </button>
+          <p className="text-xs text-white/65 leading-relaxed">
+            Pedidos sobre os seus dados pessoais (LGPD): canal do encarregado,{" "}
+            <a href="mailto:admmeuarmazem@gmail.com" className="text-sky-300 underline">
+              admmeuarmazem@gmail.com
+            </a>
+            .
+          </p>
+
+          <div className="border-t border-white/10 pt-4 flex flex-col gap-2">
+            <p className="text-sm font-semibold">Excluir minha conta</p>
+            {isAdmin ? (
+              <p className="text-xs text-white/65 leading-relaxed">
+                Conta de administrador não pode ser excluída pelo app. Tire o papel de admin no
+                console do Firebase antes.
+              </p>
+            ) : (
+              <>
+                <p className="text-xs text-white/65 leading-relaxed">
+                  Apaga para sempre o seu cadastro, as cidades favoritas, as preferências de alerta,
+                  as conquistas e as notificações deste e dos outros aparelhos.
+                </p>
+                <button
+                  onClick={() => setStep("confirm")}
+                  className="flex items-center justify-center gap-2 border border-red-400/40 text-red-200 rounded-xl py-3 text-sm font-semibold"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Excluir minha conta
+                </button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {step === "confirm" && (
+        <form onSubmit={confirmAndDelete} className="flex flex-col gap-3">
+          <p className="text-sm text-white/85 leading-relaxed">
+            Tem certeza? A exclusão <strong>não pode ser desfeita</strong>. Para confirmar que é você,{" "}
+            {usesPassword ? "digite a sua senha." : "confirme com a sua conta Google."}
+          </p>
+          {usesPassword && (
+            <input
+              type="password"
+              autoFocus
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Sua senha"
+              aria-label="Sua senha"
+              className="bg-black/25 rounded-xl px-4 py-3 text-sm outline-none border border-white/10 focus:border-white/30"
+            />
+          )}
+          {error && (
+            <p role="alert" className="text-xs text-red-300 bg-red-500/10 rounded-lg px-3 py-2">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={busy}
+            className="flex items-center justify-center gap-2 bg-red-500/85 text-white rounded-xl py-3 text-sm font-semibold disabled:opacity-60"
+          >
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+            {usesPassword ? "Excluir para sempre" : "Confirmar com Google e excluir"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setStep("menu");
+              setError(null);
+              setPassword("");
+            }}
+            className="text-sm text-white/70 py-2"
+          >
+            Cancelar
+          </button>
+        </form>
+      )}
       {showTerms && <TermsModal onClose={() => setShowTerms(false)} />}
-    </div>
+    </Dialog>
   );
 }

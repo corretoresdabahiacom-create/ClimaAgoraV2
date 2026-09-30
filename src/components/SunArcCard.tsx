@@ -122,7 +122,7 @@ function MoonGlyph({
           <animate attributeName="opacity" values={`${glow};${glow * 0.75};${glow}`} dur="5s" repeatCount="indefinite" />
         )}
       </circle>
-      <circle cx={x} cy={y} r={r} fill="rgba(160,170,190,0.16)" stroke="rgba(255,255,255,0.25)" strokeWidth="0.5" />
+      <circle cx={x} cy={y} r={r} fill="rgba(160,170,190,0.16)" stroke="currentColor" strokeOpacity="0.25" strokeWidth="0.5" />
       {lit && (
         <path
           d={lit}
@@ -161,9 +161,9 @@ function TimeCell({
 }) {
   return (
     <div className={align === "right" ? "text-right" : "text-left"}>
-      <p className="text-[10px] text-white/45 leading-tight">{t?.past ? verbPast : verbFuture}</p>
+      <p className="text-xs text-white/65 leading-tight">{t?.past ? verbPast : verbFuture}</p>
       <p className="text-[15px] font-semibold tabular-nums leading-tight">{t ? t.label : "—"}</p>
-      <p className="text-[10px] text-white/40 leading-tight">{t ? t.day : ""}</p>
+      <p className="text-xs text-white/65 leading-tight">{t ? t.day : ""}</p>
     </div>
   );
 }
@@ -268,14 +268,14 @@ export function SunArcCard({
     return (
       <div className="px-5 mt-5">
         <div className="glass rounded-3xl p-4">
-          <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide mb-2">Nascer e Pôr do Sol</p>
+          <p className="text-xs font-semibold text-white/65 uppercase tracking-wide mb-2">Nascer e Pôr do Sol</p>
           <div className="relative mx-auto max-w-[280px]">
             <svg viewBox="0 0 200 104" className="w-full h-auto overflow-visible" aria-hidden="true">
               {defs}
               <path
                 d={`M 20 ${ARC_Y} A 80 80 0 0 1 180 ${ARC_Y}`}
                 fill="none"
-                stroke="rgba(255,255,255,0.15)"
+                stroke="currentColor" strokeOpacity="0.15"
                 strokeWidth="1.5"
                 strokeDasharray="4 4"
               />
@@ -286,7 +286,7 @@ export function SunArcCard({
             <span>{sunrise.slice(11, 16)}</span>
             <span>{sunset.slice(11, 16)}</span>
           </div>
-          {astroFailed && <p className="text-[10px] text-white/40 mt-2">Horários da Lua indisponíveis no momento.</p>}
+          {astroFailed && <p className="text-xs text-white/65 mt-2">Horários da Lua indisponíveis no momento.</p>}
         </div>
       </div>
     );
@@ -311,7 +311,7 @@ export function SunArcCard({
       <div className="glass rounded-3xl p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide">
+            <p className="text-xs font-semibold text-white/65 uppercase tracking-wide">
               {night ? "Nascer da Lua" : "Nascer e Pôr do Sol"}
             </p>
             <InfoButton title={night ? "Nascer da Lua" : "Nascer e Pôr do Sol"}>
@@ -330,7 +330,7 @@ export function SunArcCard({
               </p>
             </InfoButton>
           </div>
-          <p className="text-[10.5px] text-white/55 text-right">
+          <p className="text-xs text-white/65 text-right">
             {moon.name} · {Math.round(moon.illumination * 100)}%
           </p>
         </div>
@@ -340,7 +340,7 @@ export function SunArcCard({
             {defs}
             {night &&
               STARS.map(([sx, sy, o], i) => (
-                <circle key={i} cx={sx} cy={sy} r={i % 3 === 0 ? 0.9 : 0.6} fill="#fff" opacity={o}>
+                <circle key={i} cx={sx} cy={sy} r={i % 3 === 0 ? 0.9 : 0.6} fill="currentColor" opacity={o}>
                   {!reduced && (
                     <animate
                       attributeName="opacity"
@@ -359,9 +359,9 @@ export function SunArcCard({
               strokeWidth="1.5"
               strokeDasharray="4 4"
             />
-            <line x1="8" y1={ARC_Y} x2="192" y2={ARC_Y} stroke="rgba(255,255,255,0.10)" strokeWidth="1" />
-            <circle cx="20" cy={ARC_Y} r="2.5" fill="rgba(255,255,255,0.45)" />
-            <circle cx="180" cy={ARC_Y} r="2.5" fill="rgba(255,255,255,0.45)" />
+            <line x1="8" y1={ARC_Y} x2="192" y2={ARC_Y} stroke="currentColor" strokeOpacity="0.10" strokeWidth="1" />
+            <circle cx="20" cy={ARC_Y} r="2.5" fill="currentColor" fillOpacity="0.45" />
+            <circle cx="180" cy={ARC_Y} r="2.5" fill="currentColor" fillOpacity="0.45" />
 
             {!night && pos && <SunGlyph x={pos.x} y={pos.y} uid={uid} animate={!reduced} />}
             {night && (
@@ -383,7 +383,7 @@ export function SunArcCard({
         {/* Ciclo do arco: nascer à esquerda, pôr à direita */}
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2 mt-1 mx-auto max-w-[300px]">
           <TimeCell verbPast="nasceu" verbFuture="nasce" t={main.rise} align="left" />
-          <p className="text-[11px] text-white/55 text-center pb-0.5">{caption}</p>
+          <p className="text-xs text-white/65 text-center pb-0.5">{caption}</p>
           <TimeCell verbPast="se pôs" verbFuture="se põe" t={main.set} align="right" />
         </div>
 

@@ -38,7 +38,7 @@ export function TermsScreen({ uid }: { uid: string }) {
           </div>
           <div>
             <h1 className="font-bold text-lg leading-tight">Termos e Condições</h1>
-            <p className="text-xs text-white/58">Versão {TERMS_VERSION}</p>
+            <p className="text-xs text-white/65">Versão {TERMS_VERSION}</p>
           </div>
         </div>
 
@@ -74,7 +74,7 @@ export function TermsScreen({ uid }: { uid: string }) {
           <button onClick={() => signOut()} className="text-white/65 underline underline-offset-2 py-1">
             Não aceito — sair
           </button>
-          <button onClick={() => setShowAccount(true)} className="text-red-200/90 underline underline-offset-2 py-1">
+          <button onClick={() => setShowAccount(true)} className="text-red-200 underline underline-offset-2 py-1">
             Excluir minha conta
           </button>
         </div>

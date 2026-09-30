@@ -311,7 +311,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
   if (!users) {
     return (
       <div className="flex justify-center py-10">
-        <Loader2 className="w-5 h-5 animate-spin text-white/50" />
+        <Loader2 className="w-5 h-5 animate-spin text-white/65" />
       </div>
     );
   }
@@ -319,7 +319,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 px-1">
-        <p className="text-[11px] text-white/60">
+        <p className="text-xs text-white/60">
           {loadedAt
             ? `Lista de ${new Date(loadedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
             : "Carregando…"}
@@ -346,8 +346,8 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
               setRoleFilter(r);
               setPage(0);
             }}
-            className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-full ${
-              roleFilter === r ? "bg-white/15 text-white" : "glass text-white/55"
+            className={`text-xs font-semibold px-2.5 py-1.5 rounded-full ${
+              roleFilter === r ? "bg-white/15 text-white" : "glass text-white/65"
             }`}
           >
             {r === "all" ? "Todos" : r === "admin" ? "Admin" : "Usuário"}
@@ -363,8 +363,8 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
               setActivityFilter(a);
               setPage(0);
             }}
-            className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-full ${
-              activityFilter === a ? "bg-white/15 text-white" : "glass text-white/55"
+            className={`text-xs font-semibold px-2.5 py-1.5 rounded-full ${
+              activityFilter === a ? "bg-white/15 text-white" : "glass text-white/65"
             }`}
           >
             {a === "all" ? "Qualquer atividade" : a === "online" ? "Online agora" : "Ativos 7 dias"}
@@ -377,8 +377,8 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
               setActivityFilter(o.key);
               setPage(0);
             }}
-            className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-full ${
-              activityFilter === o.key ? "bg-amber-500/25 text-amber-200" : "glass text-white/55"
+            className={`text-xs font-semibold px-2.5 py-1.5 rounded-full ${
+              activityFilter === o.key ? "bg-amber-500/25 text-amber-200" : "glass text-white/65"
             }`}
           >
             {o.label}
@@ -388,7 +388,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
 
       <div className="flex gap-2">
         <div className="glass rounded-xl flex items-center gap-2 px-3 py-2 flex-1 min-w-0">
-          <Search className="w-3.5 h-3.5 text-white/45 shrink-0" />
+          <Search className="w-3.5 h-3.5 text-white/65 shrink-0" />
           <input
             value={searchEmail}
             onChange={(e) => {
@@ -396,7 +396,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
               setPage(0);
             }}
             placeholder="Buscar por e-mail..."
-            className="bg-transparent outline-none text-xs flex-1 min-w-0 placeholder:text-white/40"
+            className="bg-transparent outline-none text-xs flex-1 min-w-0 placeholder:text-white/65"
           />
         </div>
         <select
@@ -411,7 +411,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
         </select>
       </div>
 
-      <p className="text-[11px] text-white/45">
+      <p className="text-xs text-white/65">
         {filtered.length} usuário{filtered.length !== 1 ? "s" : ""} · página {page + 1} de {totalPages}
       </p>
 
@@ -419,7 +419,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
         {allowMessaging && pageItems.length > 0 && (
           <button
             onClick={selectAllOnPage}
-            className="text-[11px] text-sky-300 font-semibold self-start mb-0.5"
+            className="text-xs text-sky-300 font-semibold self-start mb-0.5"
           >
             {pageItems.every((u) => selected.has(u.uid)) ? "Desmarcar todos desta página" : "Selecionar todos desta página"}
           </button>
@@ -452,22 +452,22 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
                   <p className="text-xs font-semibold truncate">{u.email}</p>
                   {isOnline && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />}
                   {u.blocked && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-red-500/25 text-red-300 shrink-0">
+                    <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-red-500/25 text-red-300 shrink-0">
                       Bloqueado
                     </span>
                   )}
                   {u.suspended && !u.blocked && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 shrink-0">
+                    <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 shrink-0">
                       Suspenso
                     </span>
                   )}
                   {daysSinceActive != null && daysSinceActive >= 30 && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-white/10 text-white/50 shrink-0">
+                    <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-white/10 text-white/65 shrink-0">
                       Inativo há {daysSinceActive}d
                     </span>
                   )}
                 </div>
-                <p className="text-[10px] text-white/45">
+                <p className="text-xs text-white/65">
                   {u.role === "admin" ? "Admin" : "Usuário"}
                   {u.createdAt && ` · desde ${new Date(u.createdAt).toLocaleDateString("pt-BR")}`}
                   {u.currentStreak > 0 && ` · 🔥${u.currentStreak}`}
@@ -475,7 +475,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
               </div>
 
               {!isSelf && u.role === "admin" && (
-                <span className="text-[10px] text-white/40 shrink-0" title="Contas de admin só são alteradas no console do Firebase">
+                <span className="text-xs text-white/65 shrink-0" title="Contas de admin só são alteradas no console do Firebase">
                   protegido
                 </span>
               )}
@@ -483,17 +483,17 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
                 <>
                   {confirmDeleteUid === u.uid ? (
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] text-white/60">Excluir?</span>
+                      <span className="text-xs text-white/60">Excluir?</span>
                       <button
                         onClick={() => handleDelete(u.uid)}
                         disabled={busyUid === u.uid}
-                        className="bg-red-500/80 text-white text-[10px] font-semibold rounded-full px-2 py-1"
+                        className="bg-red-500/80 text-white text-xs font-semibold rounded-full px-2 py-1"
                       >
                         {busyUid === u.uid ? <Loader2 className="w-3 h-3 animate-spin" /> : "Sim"}
                       </button>
                       <button
                         onClick={() => setConfirmDeleteUid(null)}
-                        className="glass rounded-full px-2 py-1 text-[10px] text-white/60"
+                        className="glass rounded-full px-2 py-1 text-xs text-white/60"
                       >
                         Não
                       </button>
@@ -541,7 +541,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
           );
         })}
         {pageItems.length === 0 && (
-          <p className="text-center text-xs text-white/45 py-6">Nenhum usuário encontrado com esses filtros.</p>
+          <p className="text-center text-xs text-white/65 py-6">Nenhum usuário encontrado com esses filtros.</p>
         )}
       </div>
 
@@ -558,7 +558,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
           >
             Anterior
           </button>
-          <span className="text-[11px] text-white/45">{page + 1} / {totalPages}</span>
+          <span className="text-xs text-white/65">{page + 1} / {totalPages}</span>
           <button
             onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
             disabled={page >= totalPages - 1}
@@ -571,7 +571,7 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
 
       {allowMessaging && (
         <div className="glass-strong rounded-2xl p-3.5 mt-2 flex flex-col gap-2.5">
-          <p className="text-[11px] text-white/60">
+          <p className="text-xs text-white/60">
             {selected.size === 0
               ? "Selecione ao menos um usuário acima para enviar mensagem individual ou em grupo."
               : `${selected.size} usuário${selected.size > 1 ? "s" : ""} selecionado${selected.size > 1 ? "s" : ""}.`}
@@ -580,23 +580,23 @@ export function UserListManager({ currentUser, initialActivityFilter = "all", al
           <div className="flex gap-1 p-1 bg-black/25 rounded-full">
             <button
               onClick={() => setChannel("app")}
-              className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 ${
-                channel === "app" ? "bg-white/15 text-white" : "text-white/55"
+              className={`flex-1 py-1.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                channel === "app" ? "bg-white/15 text-white" : "text-white/65"
               }`}
             >
               <Send className="w-3 h-3" /> Dentro do app
             </button>
             <button
               onClick={() => setChannel("push")}
-              className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 ${
-                channel === "push" ? "bg-white/15 text-white" : "text-white/55"
+              className={`flex-1 py-1.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                channel === "push" ? "bg-white/15 text-white" : "text-white/65"
               }`}
             >
               <BellRing className="w-3 h-3" /> Notificação push
             </button>
           </div>
           {channel === "push" && (
-            <p className="text-[10px] text-amber-300/80">
+            <p className="text-xs text-amber-300">
               Só chega para quem já ativou notificações push — quem não ativou é contado, nunca fingido como enviado.
             </p>
           )}

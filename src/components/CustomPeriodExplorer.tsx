@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { CalendarRange, Loader2, Search } from "lucide-react";
+import { useId, useState } from "react";
+import { CalendarRange, ChevronDown, Loader2, Search } from "lucide-react";
 import { SimpleBarChart } from "./SimpleBarChart";
+import { PeriodComparison } from "./PeriodComparison";
 import { apiFetch } from "../lib/api";
 import { cityToday } from "../lib/cityDate";
 
@@ -33,9 +34,32 @@ function fmtMonthLabel(ym: string): string {
   return `${MONTH_ABBREV[Number(m) - 1]}/${y.slice(2)}`;
 }
 
-export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: number; isAdmin?: boolean }) {
-  const [mode, setMode] = useState<"days" | "years">("days");
-  const [expanded, setExpanded] = useState(false);
+type Mode = "days" | "two" | "years";
+
+const MODES: { id: Mode; label: string; hint: string }[] = [
+  { id: "days", label: "Ano passado", hint: "Chuva dia a dia nas datas escolhidas e no mesmo período do ano passado." },
+  { id: "two", label: "Dois períodos", hint: "Dois intervalos quaisquer, lado a lado, mês a mês." },
+  { id: "years", label: "Vários anos", hint: "Chuva de cada mês ao longo dos anos escolhidos." },
+];
+
+// Um lugar só para comparar datas (antes eram dois: "Pesquisar Período
+// Personalizado" aqui e "Comparar outras datas" dentro de "Neste dia",
+// com funções parecidas). O botão de "Neste dia" agora abre este card.
+export function CustomPeriodExplorer({
+  lat,
+  lon,
+  isAdmin,
+  expanded,
+  onToggle,
+}: {
+  lat: number;
+  lon: number;
+  isAdmin?: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const [mode, setMode] = useState<Mode>("days");
+  const panelId = useId();
 
   // Modo dias
   // Data de hoje NA CIDADE (antes era a data UTC, que vira o dia às 21h).
@@ -119,64 +143,79 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
     : [];
 
   return (
-    <div className="px-5 mt-5">
+    <div className="px-5 mt-5" id="comparar-periodos">
       <div className="glass rounded-3xl p-4">
-        <button
-          onClick={() => setExpanded((e) => !e)}
-          className="w-full flex items-center gap-2 mb-1"
-        >
-          <CalendarRange className="w-4 h-4 text-white/60" />
-          <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide flex-1 text-left">
-            Pesquisar Período Personalizado
-          </p>
-        </button>
+        <h2 className="m-0">
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            className="w-full min-h-8 flex items-center gap-2 -my-1 rounded-lg text-left"
+          >
+            <CalendarRange className="w-4 h-4 text-white/65 shrink-0" aria-hidden="true" />
+            <span className="text-xs font-semibold text-white/65 uppercase tracking-wide flex-1">
+              Comparar períodos
+            </span>
+            <ChevronDown
+              className={`w-4 h-4 text-white/65 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+        </h2>
 
         {!expanded && (
-          <p className="text-[11px] text-white/45">
-            Compare datas específicas com o mesmo período do ano passado, ou veja o volume de
-            chuva mês a mês em vários anos.
+          <p className="text-xs text-white/65 mt-1">
+            Chuva nas datas que você escolher: contra o ano passado, entre dois períodos ou mês a mês
+            em vários anos.
           </p>
         )}
 
         {expanded && (
-          <div className="mt-3 flex flex-col gap-4 animate-fade-in">
-            <div className="flex gap-1 p-1 bg-black/25 rounded-full">
-              <button
-                onClick={() => setMode("days")}
-                className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold ${
-                  mode === "days" ? "bg-white/15 text-white" : "text-white/55"
-                }`}
-              >
-                Por data
-              </button>
-              <button
-                onClick={() => setMode("years")}
-                className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold ${
-                  mode === "years" ? "bg-white/15 text-white" : "text-white/55"
-                }`}
-              >
-                Por ano
-              </button>
+          <div id={panelId} className="mt-3 flex flex-col gap-4 animate-fade-in">
+            <div className="flex gap-1 p-1 bg-black/25 rounded-full" role="group" aria-label="Tipo de comparação">
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setMode(m.id);
+                    setError(null);
+                  }}
+                  aria-pressed={mode === m.id}
+                  className={`flex-1 min-h-8 px-1 rounded-full text-xs font-semibold ${
+                    mode === m.id ? "bg-white/15 text-white" : "text-white/70"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
+            <p className="text-xs text-white/65 -mt-2">{MODES.find((m) => m.id === mode)!.hint}</p>
 
-            {mode === "days" ? (
+            {mode === "two" ? (
+              <PeriodComparison lat={lat} lon={lon} isAdmin={isAdmin} plain />
+            ) : mode === "days" ? (
               <>
                 <div className="flex items-center gap-2">
                   <input
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
+                    aria-label="Data inicial"
                     className="flex-1 bg-black/25 rounded-lg px-2 py-2 text-xs outline-none"
                   />
-                  <span className="text-white/45 text-xs">até</span>
+                  <span className="text-white/65 text-xs">até</span>
                   <input
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
+                    aria-label="Data final"
                     className="flex-1 bg-black/25 rounded-lg px-2 py-2 text-xs outline-none"
                   />
                 </div>
                 <button
+                  type="button"
                   onClick={searchDays}
                   disabled={loading}
                   className="bg-white text-slate-900 text-xs font-semibold rounded-xl py-2.5 flex items-center justify-center gap-2 disabled:opacity-60"
@@ -185,24 +224,28 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
                   Buscar
                 </button>
 
-                {error && <p className="text-xs text-red-300">{error}</p>}
+                {error && (
+                  <p role="alert" className="text-xs text-red-300">
+                    {error}
+                  </p>
+                )}
 
                 {dayResult && (
                   <div className="flex flex-col gap-3">
                     <div>
-                      <p className="text-[10px] text-white/55 mb-1.5">
+                      <p className="text-xs text-white/65 mb-1.5">
                         Chuva por dia (mm) — <span className="text-sky-300">período atual</span>
                       </p>
                       <SimpleBarChart data={dayChartData} unit="mm" />
                     </div>
                     <div>
-                      <p className="text-[10px] text-white/55 mb-1.5">
+                      <p className="text-xs text-white/65 mb-1.5">
                         Mesmo período, <span className="text-white/70">ano passado</span>
                       </p>
                       <SimpleBarChart data={dayChartLastYear} unit="mm" />
                     </div>
                     {dayResult.current.some((d) => d.source === "unavailable") && (
-                      <p className="text-[10px] text-amber-300/80">
+                      <p className="text-xs text-amber-300">
                         Dias além de 16 dias no futuro não têm previsão real disponível — barras
                         cinzas indicam ausência de dado, não zero.
                       </p>
@@ -218,18 +261,21 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
                     value={startYear}
                     onChange={(e) => setStartYear(e.target.value)}
                     placeholder="Ano inicial"
+                    aria-label="Ano inicial"
                     className="flex-1 bg-black/25 rounded-lg px-2 py-2 text-xs outline-none"
                   />
-                  <span className="text-white/45 text-xs">até</span>
+                  <span className="text-white/65 text-xs">até</span>
                   <input
                     type="number"
                     value={endYear}
                     onChange={(e) => setEndYear(e.target.value)}
                     placeholder="Ano final"
+                    aria-label="Ano final"
                     className="flex-1 bg-black/25 rounded-lg px-2 py-2 text-xs outline-none"
                   />
                 </div>
                 <button
+                  type="button"
                   onClick={searchYears}
                   disabled={loading}
                   className="bg-white text-slate-900 text-xs font-semibold rounded-xl py-2.5 flex items-center justify-center gap-2 disabled:opacity-60"
@@ -238,14 +284,18 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
                   Buscar
                 </button>
 
-                {error && <p className="text-xs text-red-300">{error}</p>}
+                {error && (
+                  <p role="alert" className="text-xs text-red-300">
+                    {error}
+                  </p>
+                )}
 
                 {yearResult && (
                   <div className="flex flex-col gap-2">
-                    <p className="text-[10px] text-white/55">Chuva por mês (mm)</p>
+                    <p className="text-xs text-white/65">Chuva por mês (mm)</p>
                     <SimpleBarChart data={monthChartData} unit="mm" />
                     {yearResult.months.some((m) => m.source === "unavailable") && (
-                      <p className="text-[10px] text-amber-300/80">
+                      <p className="text-xs text-amber-300">
                         Meses futuros além de ~16 dias não têm previsão real disponível — barras
                         cinzas indicam ausência de dado, não zero.
                       </p>
@@ -255,9 +305,9 @@ export function CustomPeriodExplorer({ lat, lon, isAdmin }: { lat: number; lon: 
               </>
             )}
 
-            <p className="text-[10px] text-white/45">
-              Dado histórico (ERA5/Copernicus) e previsão · Open-Meteo
-            </p>
+            {mode !== "two" && (
+              <p className="text-xs text-white/65">Dado histórico (ERA5/Copernicus) e previsão · Open-Meteo</p>
+            )}
           </div>
         )}
       </div>

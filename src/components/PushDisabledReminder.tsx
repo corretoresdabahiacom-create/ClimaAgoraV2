@@ -26,7 +26,7 @@ export function PushDisabledReminder({
           </button>
         </div>
         <button onClick={() => setDismissed(true)} aria-label="Dispensar aviso">
-          <X className="w-4 h-4 text-white/58" />
+          <X className="w-4 h-4 text-white/65" />
         </button>
       </div>
     </div>

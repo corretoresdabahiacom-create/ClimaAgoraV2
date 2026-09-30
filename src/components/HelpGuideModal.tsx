@@ -1,5 +1,5 @@
-import { useEffect } from "react";
 import { X, HelpCircle } from "lucide-react";
+import { Dialog } from "./Dialog";
 
 interface GuideSection {
   title: string;
@@ -78,6 +78,28 @@ const SECTIONS: GuideSection[] = [
     ),
   },
   {
+    title: "Satélite INMET",
+    content: (
+      <p>
+        Imagens oficiais de satélite do <strong>INMET</strong>: escolha o satélite, a área, o
+        parâmetro (nuvens, estimativa de chuva, campos do modelo) e o horário, ou gere uma animação
+        das últimas imagens. O INMET publica em UTC, com cerca de 40 minutos de atraso; aqui os
+        horários aparecem no horário de Brasília. Horário sem imagem é avisado, nunca trocado por
+        outra imagem.
+      </p>
+    ),
+  },
+  {
+    title: "Alertas do INMET",
+    content: (
+      <p>
+        Avisos meteorológicos oficiais do <strong>INMET</strong> para o seu município, separados em
+        "Agora" e "Próximos dias". Quando a consulta falha, o card diz que não foi possível
+        verificar — nunca mostra "sem alertas" sem ter conferido.
+      </p>
+    ),
+  },
+  {
     title: "Previsão de Vários Dias",
     content: (
       <>
@@ -117,11 +139,27 @@ const SECTIONS: GuideSection[] = [
     ),
   },
   {
-    title: "Nascer e Pôr do Sol",
+    title: "Nascer e Pôr do Sol / Nascer da Lua",
+    content: (
+      <>
+        <p>
+          De dia, o arco mostra o Sol de hoje e a linha de baixo, a Lua; depois do pôr do Sol o card
+          vira "Nascer da Lua" e o arco passa a mostrar a Lua daquela noite, na fase real.
+        </p>
+        <p>
+          A Lua nasce cerca de 50 minutos mais tarde a cada dia — só na Lua cheia ela nasce logo
+          depois do pôr do Sol. Horários calculados pela astronomia (Astronomy Engine, conferidos com
+          o Observatório Naval dos EUA), no fuso da cidade.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: "Estação do Ano",
     content: (
       <p>
-        Horários astronômicos reais para sua localização exata, calculados a partir de
-        latitude, longitude e data.
+        Estação vigente no Hemisfério Sul, pela data e hora exatas dos equinócios e solstícios de
+        cada ano — não por um "dia 21" fixo. Dá para ver a estação de qualquer outra data.
       </p>
     ),
   },
@@ -130,8 +168,9 @@ const SECTIONS: GuideSection[] = [
     content: (
       <p>
         Fórmula astronômica determinística — mês sinódico real (29,53058867 dias), sem
-        depender de API externa. O intervalo mostrado é de quando essa fase nomeada
-        começa e termina; dá pra consultar qualquer data.
+        depender de API externa. O desenho mostra a Lua como é vista do Hemisfério Sul
+        (crescente iluminada à esquerda). O intervalo é de quando essa fase começa e
+        termina; dá para consultar qualquer data.
       </p>
     ),
   },
@@ -163,14 +202,20 @@ const SECTIONS: GuideSection[] = [
     ),
   },
   {
-    title: "Pesquisar Período Personalizado",
+    title: "Comparar Períodos",
     content: (
-      <p>
-        Compare datas específicas com o mesmo período do ano passado, ou veja chuva
-        mês a mês em vários anos — dado histórico real (ERA5) e previsão real dentro
-        dos próximos 16 dias. Além disso, aparece honestamente como indisponível (não
-        existe previsão diária confiável além desse horizonte).
-      </p>
+      <>
+        <p>
+          Chuva nas datas que você escolher, de três jeitos: contra o mesmo período do ano passado
+          (dia a dia), entre dois períodos quaisquer (mês a mês) ou em vários anos. Abre pelo card
+          "Comparar períodos" ou pelo botão "Comparar outras datas" de "Neste dia".
+        </p>
+        <p>
+          Dado histórico real (ERA5/Copernicus) e previsão até 16 dias. Além desse horizonte o dia
+          aparece como sem dado (barra cinza), nunca como zero. Os botões "Comparar" dos cards de
+          Índice UV e Qualidade do Ar fazem o mesmo para essas medidas.
+        </p>
+      </>
     ),
   },
   {
@@ -212,6 +257,25 @@ const SECTIONS: GuideSection[] = [
     ),
   },
   {
+    title: "Cidades Favoritas",
+    content: (
+      <p>
+        Até 6 cidades salvas na sua conta para trocar com um toque. Ficam guardadas no seu cadastro
+        (nome e coordenadas) e também servem para os alertas por notificação.
+      </p>
+    ),
+  },
+  {
+    title: "Minha Conta",
+    content: (
+      <p>
+        No ícone de pessoa, no topo: o e-mail da conta, sair, reler os Termos e privacidade, o
+        contato do encarregado de dados e "Excluir minha conta", que apaga o cadastro e os dados
+        guardados para sempre.
+      </p>
+    ),
+  },
+  {
     title: "Publicidade",
     content: (
       <p>
@@ -223,45 +287,47 @@ const SECTIONS: GuideSection[] = [
 ];
 
 export function HelpGuideModal({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
-  }, [onClose]);
-
   return (
-    <div className="no-invert fixed inset-0 z-[70] flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div
-        className="bg-white text-[#111] rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md max-h-[85vh] flex flex-col shadow-2xl animate-fade-in"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between p-4 border-b border-black/10 shrink-0">
-          <div className="flex items-center gap-2">
-            <HelpCircle className="w-5 h-5" />
-            <p className="font-bold text-base">Como funciona cada card</p>
-          </div>
-          <button onClick={onClose} aria-label="Fechar" className="p-1">
-            <X className="w-5 h-5" />
-          </button>
+    <Dialog
+      onClose={onClose}
+      labelledBy="guia-titulo"
+      sheet
+      className="rounded-t-3xl sm:rounded-3xl flex flex-col animate-fade-in"
+    >
+      <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10 shrink-0">
+        <div className="flex items-center gap-2">
+          <HelpCircle className="w-5 h-5" aria-hidden="true" />
+          <h2 id="guia-titulo" className="font-bold text-base">
+            Como funciona cada card
+          </h2>
         </div>
-
-        <div className="info-popover-content overflow-y-auto p-4 flex flex-col gap-4">
-          {SECTIONS.map((s) => (
-            <div key={s.title}>
-              <p className="font-semibold text-sm mb-1">{s.title}</p>
-              <div className="text-xs leading-relaxed flex flex-col gap-1.5" style={{ color: "rgba(17,17,17,0.72)" }}>
-                {s.content}
-              </div>
-            </div>
-          ))}
-          <p className="text-[10px] pt-2 border-t border-black/10" style={{ color: "rgba(17,17,17,0.5)" }}>
-            Nenhum dado deste app é fabricado — cada informação vem de uma fonte
-            pública real e verificável.
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar"
+          className="rounded-full p-2 -m-1 text-white/70 hover:bg-white/10"
+        >
+          <X className="w-5 h-5" />
+        </button>
       </div>
-    </div>
+
+      <div
+        tabIndex={0}
+        role="region"
+        aria-labelledby="guia-titulo"
+        className="info-popover-content overflow-y-auto min-h-0 p-4 flex flex-col gap-4"
+      >
+        {SECTIONS.map((s) => (
+          <section key={s.title}>
+            <h3 className="font-semibold text-sm mb-1">{s.title}</h3>
+            <div className="text-sm leading-relaxed flex flex-col gap-1.5 text-white/75">{s.content}</div>
+          </section>
+        ))}
+        <p className="text-xs pt-2 border-t border-white/10 text-white/65">
+          Nenhum dado deste app é fabricado — cada informação vem de uma fonte pública real e
+          verificável. Lista completa das fontes no rodapé da tela.
+        </p>
+      </div>
+    </Dialog>
   );
 }

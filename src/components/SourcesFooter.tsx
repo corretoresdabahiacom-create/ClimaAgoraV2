@@ -35,19 +35,19 @@ export function SourcesFooter() {
       <div className="glass rounded-3xl p-4">
         <div className="flex items-center gap-2 mb-2">
           <Database className="w-4 h-4 text-white/60" />
-          <h2 id="fontes-titulo" className="text-[11px] font-semibold text-white/70 uppercase tracking-wide">
+          <h2 id="fontes-titulo" className="text-xs font-semibold text-white/70 uppercase tracking-wide">
             Fontes dos dados
           </h2>
         </div>
         <ul className="flex flex-col gap-1.5 text-xs text-white/70 leading-snug">
           {SOURCES.map((s) => (
             <li key={s.name}>
-              <span className="text-white/55">{s.what}: </span>
+              <span className="text-white/65">{s.what}: </span>
               <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2">
                 {s.name}
               </a>
               {s.note && (
-                <span className="text-white/55">
+                <span className="text-white/65">
                   {" ("}
                   <a href={LICENSES[s.note]} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
                     {s.note}
@@ -58,7 +58,7 @@ export function SourcesFooter() {
             </li>
           ))}
         </ul>
-        <p className="text-[11px] text-white/55 leading-snug mt-3">
+        <p className="text-xs text-white/65 leading-snug mt-3">
           Contém informações modificadas do Copernicus Atmosphere Monitoring Service e do Copernicus
           Climate Change Service ({year}), obtidas via Open-Meteo. Nem a Comissão Europeia nem o ECMWF
           se responsabilizam pelo uso dessas informações.

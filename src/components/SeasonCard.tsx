@@ -41,12 +41,13 @@ function SeasonWheel({ current }: { current: SeasonIndex }) {
         <path
           key={i}
           d={quadrantPath(i)}
-          fill={i === current ? SEASON_COLORS[i as SeasonIndex] : "rgba(255,255,255,0.08)"}
-          stroke="rgba(255,255,255,0.15)"
+          fill={i === current ? SEASON_COLORS[i as SeasonIndex] : "currentColor"}
+          fillOpacity={i === current ? 1 : 0.08}
+          stroke="currentColor" strokeOpacity="0.15"
           strokeWidth="1"
         />
       ))}
-      <circle cx={cx} cy={cy} r={4} fill="#fff" opacity={0.85} />
+      <circle cx={cx} cy={cy} r={4} fill="currentColor" opacity={0.85} />
     </svg>
   );
 }
@@ -77,8 +78,8 @@ export function SeasonCard() {
       <div className="glass rounded-3xl p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <Leaf className="w-4 h-4 text-white/50 shrink-0" />
-            <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide truncate">
+            <Leaf className="w-4 h-4 text-white/65 shrink-0" />
+            <p className="text-xs font-semibold text-white/65 uppercase tracking-wide truncate">
               Estação do ano{!isToday && ` · ${fmt(targetDate)}`}
             </p>
             <InfoButton title="Estação do ano">
@@ -98,7 +99,7 @@ export function SeasonCard() {
               aria-expanded={searching}
             >
               <CalendarSearch className="w-4 h-4" />
-              <span className="hidden sm:inline text-[11px] font-semibold">Outra data</span>
+              <span className="hidden sm:inline text-xs font-semibold">Outra data</span>
             </button>
           ) : (
             <button
@@ -106,7 +107,7 @@ export function SeasonCard() {
                 setSelectedDate(todayStr);
                 setSearching(false);
               }}
-              className="flex items-center gap-1 text-[11px] font-semibold text-sky-300 shrink-0"
+              className="flex items-center gap-1 text-xs font-semibold text-sky-300 shrink-0"
             >
               <X className="w-3.5 h-3.5" /> Hoje
             </button>
@@ -129,7 +130,7 @@ export function SeasonCard() {
           <div className="flex-1 min-w-0">
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-lg font-semibold leading-tight">{info.name}</p>
-              <p className="text-[11.5px] text-white/55 shrink-0">
+              <p className="text-xs text-white/65 shrink-0">
                 {daysLeft === 0 ? "termina hoje" : daysLeft === 1 ? "falta 1 dia" : `faltam ${daysLeft} dias`}
               </p>
             </div>
@@ -141,7 +142,7 @@ export function SeasonCard() {
               />
             </div>
 
-            <div className="flex justify-between gap-2 text-[10.5px] text-white/45 mt-1.5">
+            <div className="flex justify-between gap-2 text-xs text-white/65 mt-1.5">
               <span>{fmt(info.startsAt)}</span>
               <span className="text-right">
                 {info.nextSeasonName} em {fmt(info.nextSeasonStartsAt)}

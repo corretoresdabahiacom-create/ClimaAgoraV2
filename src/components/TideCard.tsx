@@ -113,7 +113,7 @@ export function TideCard({ lat, lon }: { lat: number; lon: number }) {
       <div className="glass rounded-3xl p-4">
         <div className="flex items-center gap-2 mb-1">
           <Waves className="w-4 h-4 text-white/60" />
-          <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide">
+          <p className="text-xs font-semibold text-white/60 uppercase tracking-wide">
             Tábua de Maré
           </p>
         </div>
@@ -121,7 +121,7 @@ export function TideCard({ lat, lon }: { lat: number; lon: number }) {
           {isNearby ? place : `Estação de referência: ${place} (~${data.portDistanceKm} km)`}
         </p>
         {data.approximate && (
-          <p className="text-xs text-amber-200/80 mb-3">
+          <p className="text-xs text-amber-200 mb-3">
             Horários aproximados: a estação de maré mais próxima fica longe daqui.
           </p>
         )}
@@ -149,20 +149,20 @@ export function TideCard({ lat, lon }: { lat: number; lon: number }) {
               >
                 {ev.high ? (
                   <ArrowUpCircle
-                    className={`w-4 h-4 mx-auto ${isNext ? "text-sky-300" : "text-white/50"}`}
+                    className={`w-4 h-4 mx-auto ${isNext ? "text-sky-300" : "text-white/65"}`}
                   />
                 ) : (
                   <ArrowDownCircle
-                    className={`w-4 h-4 mx-auto ${isNext ? "text-amber-300" : "text-white/50"}`}
+                    className={`w-4 h-4 mx-auto ${isNext ? "text-amber-300" : "text-white/65"}`}
                   />
                 )}
-                <p className="text-[10px] text-white/60 mt-1">{ev.time}</p>
+                <p className="text-xs text-white/60 mt-1">{ev.time}</p>
                 <p className="text-sm font-semibold mt-0.5">{ev.height.toFixed(1)}m</p>
-                <p className="text-[9px] text-white/45 mt-0.5">
+                <p className="text-xs text-white/65 mt-0.5">
                   {ev.high ? "Alta" : "Baixa"}
                 </p>
                 {isNext && (
-                  <p className="text-[9px] font-semibold text-sky-300 mt-1">
+                  <p className="text-xs font-semibold text-sky-300 mt-1">
                     {timeUntil(ev.iso)}
                   </p>
                 )}
@@ -171,7 +171,7 @@ export function TideCard({ lat, lon }: { lat: number; lon: number }) {
           })}
         </div>
 
-        <p className="text-[10px] text-white/45 mt-3">Fonte: {data.source}</p>
+        <p className="text-xs text-white/65 mt-3">Fonte: {data.source}</p>
       </div>
     </div>
   );

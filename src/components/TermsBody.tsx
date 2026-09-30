@@ -305,7 +305,7 @@ export function TermsBody() {
         </p>
       </div>
 
-      <p className="text-[11px] text-white/45 border-t border-white/10 pt-3">
+      <p className="text-xs text-white/65 border-t border-white/10 pt-3">
         Este documento é um modelo geral e não substitui aconselhamento jurídico
         individualizado.
       </p>

@@ -90,7 +90,7 @@ export function AlertsPanel({ alerts, available = true }: { alerts: InmetAlert[]
 
   return (
     <div className="px-5 mt-5">
-      <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide mb-2 px-1">
+      <p className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-2 px-1">
         Alertas Oficiais
       </p>
       {now.length > 0 && (
@@ -109,7 +109,7 @@ export function AlertsPanel({ alerts, available = true }: { alerts: InmetAlert[]
           ))}
         </div>
       )}
-      <p className="text-[11px] text-white/65 mt-2 px-1">
+      <p className="text-xs text-white/65 mt-2 px-1">
         Avisos oficiais do{" "}
         <a
           href="https://alertas2.inmet.gov.br"

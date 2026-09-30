@@ -129,7 +129,7 @@ export function TemperatureTrend({ hourly, hours = 24 }: { hourly: HourlyPoint[]
 
   return (
     <div className="mt-5 pt-4 border-t border-[var(--border-soft)]">
-      <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+      <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
         <span>Tendência de agora</span>
         <span className="font-medium normal-case tracking-normal text-[var(--text-faint)]">
           próximas {points.length}h
@@ -142,7 +142,7 @@ export function TemperatureTrend({ hourly, hours = 24 }: { hourly: HourlyPoint[]
       </div>
       {rain && (
         <p className="flex items-center gap-2 mt-1.5 text-[12px] text-[var(--text-secondary)]">
-          <Droplets className="w-[18px] h-3.5 text-sky-300/80 shrink-0" />
+          <Droplets className="w-[18px] h-3.5 text-sky-300 shrink-0" />
           {rain}
         </p>
       )}
@@ -195,7 +195,7 @@ export function TemperatureTrend({ hourly, hours = 24 }: { hourly: HourlyPoint[]
               style={{ left: `${xPct(maxIdx)}%`, top: yPx(max) }}
             />
             <div
-              className="absolute whitespace-nowrap text-[11px] leading-none font-semibold text-[var(--text-primary)]"
+              className="absolute whitespace-nowrap text-xs leading-none font-semibold text-[var(--text-primary)]"
               style={{ left: `${xPct(maxIdx)}%`, top: yPx(max) - 20, transform: edgeAlign(xPct(maxIdx)) }}
             >
               {Math.round(max)}°{" "}
@@ -208,7 +208,7 @@ export function TemperatureTrend({ hourly, hours = 24 }: { hourly: HourlyPoint[]
               style={{ left: `${xPct(minIdx)}%`, top: yPx(min) }}
             />
             <div
-              className="absolute whitespace-nowrap text-[11px] leading-none font-semibold text-sky-200"
+              className="absolute whitespace-nowrap text-xs leading-none font-semibold text-sky-200"
               style={{ left: `${xPct(minIdx)}%`, top: yPx(min) + 10, transform: edgeAlign(xPct(minIdx)) }}
             >
               {Math.round(min)}°{" "}
@@ -219,7 +219,7 @@ export function TemperatureTrend({ hourly, hours = 24 }: { hourly: HourlyPoint[]
       </div>
 
       {/* Eixo de horários */}
-      <div className="relative h-4 text-[10.5px] text-[var(--text-faint)]">
+      <div className="relative h-4 text-xs text-[var(--text-faint)]">
         {ticks.map((i) => (
           <span
             key={`t${i}`}

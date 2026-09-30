@@ -50,8 +50,8 @@ export function AirQualityCard({
   return (
     <div className="glass rounded-3xl p-4 h-full flex flex-col relative">
       <div className="flex items-center gap-2 mb-3">
-        <Wind className="w-4 h-4 text-white/50" />
-        <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide">
+        <Wind className="w-4 h-4 text-white/65" />
+        <p className="text-xs font-semibold text-white/65 uppercase tracking-wide">
           Qualidade do Ar
         </p>
       </div>
@@ -65,19 +65,19 @@ export function AirQualityCard({
         <div className={`h-full rounded-full ${level.bar}`} style={{ width: `${pct}%` }} />
       </div>
 
-      <p className="text-xs text-white/55 mt-auto">{level.advice}</p>
+      <p className="text-xs text-white/65 mt-auto">{level.advice}</p>
 
       {allPollutants.length > 0 && (
         <>
           <button
             onClick={() => setExpanded((e) => !e)}
-            className="flex items-center gap-1 text-[10px] text-white/55 mt-2.5"
+            className="flex items-center gap-1 text-xs text-white/65 mt-2.5"
           >
             {expanded ? "Ver menos" : "Ver poluentes"}
             <ChevronDown className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`} />
           </button>
           {expanded && (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-white/60 mt-2 animate-fade-in">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-white/60 mt-2 animate-fade-in">
               {allPollutants.map((p) => (
                 <span key={p.label}>
                   {p.label}: {Math.round(p.value!)} µg/m³
@@ -91,7 +91,7 @@ export function AirQualityCard({
         <button
           onClick={onCompare}
           aria-expanded={comparing}
-          className={`flex items-center gap-1.5 text-[11px] font-semibold mt-3 text-left ${
+          className={`flex items-center gap-1.5 text-xs font-semibold mt-3 text-left ${
             comparing ? "text-white/60" : "text-sky-300"
           }`}
         >

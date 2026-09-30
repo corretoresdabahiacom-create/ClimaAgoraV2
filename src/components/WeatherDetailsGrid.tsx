@@ -68,13 +68,13 @@ export function WeatherDetailsGrid({ precipitation, visibility, humidity, pressu
                 i === 4 ? "max-sm:justify-center max-sm:w-full max-sm:relative" : ""
               }`}
             >
-              <item.icon className="w-3.5 h-3.5 text-white/55" />
-              <span className="text-[10px] font-semibold text-white/55 uppercase tracking-wide flex-1 max-sm:flex-none">
+              <item.icon className="w-3.5 h-3.5 text-white/65" />
+              <span className="text-xs font-semibold text-white/65 uppercase tracking-wide flex-1 max-sm:flex-none">
                 {item.label}
               </span>
             </div>
             <p className="text-xl font-semibold">{item.value}</p>
-            <p className="text-[10px] text-white/45 mt-0.5 capitalize">{item.sub}</p>
+            <p className="text-xs text-white/65 mt-0.5 capitalize">{item.sub}</p>
           </div>
         ))}
       </div>

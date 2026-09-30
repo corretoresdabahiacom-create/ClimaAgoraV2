@@ -43,7 +43,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="sky-clear-night min-h-dvh flex items-center justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-white/50" />
+        <Loader2 className="w-6 h-6 animate-spin text-white/65" />
       </div>
     );
   }

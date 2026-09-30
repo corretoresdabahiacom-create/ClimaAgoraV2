@@ -51,7 +51,7 @@ export function AdCarousel() {
       onTouchStart={() => (hoverRef.current = true)}
       onTouchEnd={() => setTimeout(() => (hoverRef.current = false), 4000)}
     >
-      <p className="text-[11px] font-semibold text-white/52 uppercase tracking-wide mb-2 px-1 text-center">
+      <p className="text-xs font-semibold text-white/65 uppercase tracking-wide mb-2 px-1 text-center">
         Publicidade
       </p>
 
@@ -73,13 +73,13 @@ export function AdCarousel() {
         >
           {ad.type !== "text" && imageUrl && (
             <div
-              className="h-32 bg-cover bg-center bg-white/5 no-invert"
+              className="h-32 bg-cover bg-center bg-white/5"
               style={{ backgroundImage: `url(${JSON.stringify(imageUrl)})` }}
             />
           )}
           <div className="p-4 flex flex-col gap-1.5 text-center items-center">
             <p className="font-semibold text-sm">{ad.title}</p>
-            <p className="text-xs text-white/58 line-clamp-3">{ad.description}</p>
+            <p className="text-xs text-white/65 line-clamp-3">{ad.description}</p>
             {ctaUrl && (
               <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-sky-300">
                 {ad.ctaText || "Saiba mais"}

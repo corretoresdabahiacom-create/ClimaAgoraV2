@@ -55,8 +55,8 @@ export function UvIndexCard({
   return (
     <div className="glass rounded-3xl p-4 h-full flex flex-col">
       <div className="flex items-center gap-2 mb-3">
-        <Sun className="w-4 h-4 text-white/50" />
-        <p className="text-[11px] font-semibold text-white/50 uppercase tracking-wide">
+        <Sun className="w-4 h-4 text-white/65" />
+        <p className="text-xs font-semibold text-white/65 uppercase tracking-wide">
           Índice UV
         </p>
       </div>
@@ -74,14 +74,14 @@ export function UvIndexCard({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="text-xs text-white/55 mt-auto">
+      <p className="text-xs text-white/65 mt-auto">
         {level ? level.advice : "Sem dado de UV da fonte agora. Tente atualizar em alguns minutos."}
       </p>
       {onCompare && (
         <button
           onClick={onCompare}
           aria-expanded={comparing}
-          className={`flex items-center gap-1.5 text-[11px] font-semibold mt-3 text-left ${
+          className={`flex items-center gap-1.5 text-xs font-semibold mt-3 text-left ${
             comparing ? "text-white/60" : "text-sky-300"
           }`}
         >

@@ -70,7 +70,7 @@ self.addEventListener("notificationclick", (event) => {
 // Versão nova do nome = o activate apaga o cache antigo, que tinha
 // respostas do Firestore misturadas.
 const CACHE_NAME = "climaagora-shell-v2";
-const SHELL_ASSETS = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png"];
+const SHELL_ASSETS = ["/", "/theme-init.js", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 const MAX_ENTRIES = 60;
 const STATIC_RE = /\.(?:js|css|png|jpg|jpeg|svg|ico|webp|woff2?|json|webmanifest)$/i;
 
