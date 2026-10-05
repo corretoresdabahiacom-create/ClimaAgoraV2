@@ -6,11 +6,10 @@
 #   apis.google.com e *.firebaseapp.com -> login com Google (janela e iframe)
 #   *.googleapis.com                     -> Firestore, login, push
 #   www.gstatic.com                      -> SDK do Firebase no service worker
-# frame-ancestors 'none' + X-Frame-Options: ninguém embute o app em outro site.
+# frame-ancestors: só o próprio site e o Agro Gestão (fazenda-czi.pages.dev) podem embutir o app.
 # Permissions-Policy: só a localização é usada (e só por este site).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://www.gstatic.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' https://climaagora-v2-completo.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
-  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://www.gstatic.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' https://climaagora-v2-completo.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://fazenda-czi.pages.dev https://*.fazenda-czi.pages.dev; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()
