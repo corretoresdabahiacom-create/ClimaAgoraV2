@@ -12,6 +12,17 @@ import {
 import type { AppUser } from "../types";
 import { isDeletingAccount } from "../lib/accountDeletion";
 
+// Erro ao criar/ler users/{uid}. "permission-denied" quase sempre quer
+// dizer que as regras do Firestore publicadas no console não são as deste
+// repositório (firestore.rules) — por isso o código aparece na tela.
+function accountError(err: unknown): string {
+  const code = (err as { code?: string } | null)?.code || "";
+  if (code === "permission-denied") {
+    return "O banco recusou o acesso à sua conta (permission-denied). As regras do Firestore precisam ser publicadas de novo.";
+  }
+  return `Não foi possível carregar sua conta. Verifique a internet e tente de novo.${code ? ` (código: ${code})` : ""}`;
+}
+
 interface AuthState {
   firebaseUser: User | null;
   appUser: AppUser | null;
@@ -72,9 +83,9 @@ export function useAuth(): AuthState & { retry: () => void } {
             suspended: false,
           });
         }
-      } catch {
+      } catch (err) {
         if (currentUid !== user.uid) return; // trocou de conta no meio
-        setError("Não foi possível carregar sua conta. Verifique a internet e tente de novo.");
+        setError(accountError(err));
         setLoading(false);
         return;
       }
@@ -100,8 +111,8 @@ export function useAuth(): AuthState & { retry: () => void } {
           setError(null);
           setLoading(false);
         },
-        () => {
-          setError("Não foi possível carregar sua conta. Verifique a internet e tente de novo.");
+        (err) => {
+          setError(accountError(err));
           setLoading(false);
         },
       );
