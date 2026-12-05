@@ -29,10 +29,30 @@ const ERROR_MESSAGES: Record<string, string> = {
   "auth/popup-closed-by-user": "Login com Google cancelado.",
   "auth/user-not-found": "Não encontramos uma conta com esse e-mail.",
   "auth/too-many-requests": "Muitas tentativas. Aguarde um pouco antes de tentar de novo.",
+  "auth/popup-blocked": "O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente de novo.",
+  "auth/cancelled-popup-request": "Login com Google cancelado.",
+  "auth/operation-not-allowed":
+    "Este tipo de login está desligado no Firebase (Authentication → Sign-in method).",
+  "auth/unauthorized-domain":
+    "Este endereço não está autorizado no Firebase (Authentication → Settings → Authorized domains).",
+  "auth/operation-not-supported-in-this-environment":
+    "Login com Google não funciona aqui dentro. Abra o ClimaAgora direto no navegador ou entre com e-mail e senha.",
+  "auth/web-storage-unsupported":
+    "O navegador está bloqueando o armazenamento do site. Abra o ClimaAgora direto no navegador (fora de outro app).",
+  "auth/internal-error": "O login falhou no navegador. Atualize a página e tente de novo.",
+  "auth/missing-recaptcha-token": "A verificação anti-robô não carregou. Atualize a página e tente de novo.",
+  "auth/invalid-recaptcha-token": "A verificação anti-robô falhou. Atualize a página e tente de novo.",
+  "auth/recaptcha-not-enabled": "A verificação anti-robô não carregou. Atualize a página e tente de novo.",
 };
 
-function friendlyError(code: string): string {
-  return ERROR_MESSAGES[code] || "Não foi possível entrar. Tente novamente.";
+// Código desconhecido: mostra o código junto, para dar para saber o motivo
+// (antes qualquer erro virava a mesma frase e escondia a causa).
+function friendlyError(code: string, message = ""): string {
+  if (ERROR_MESSAGES[code]) return ERROR_MESSAGES[code];
+  if (/requests-from-referer|API_KEY_HTTP_REFERRER_BLOCKED|api-key-not-valid/i.test(`${code} ${message}`)) {
+    return "A chave do Firebase não aceita pedidos deste endereço (restrição da chave de API no Google Cloud).";
+  }
+  return `Não foi possível entrar. Tente novamente.${code ? ` (código: ${code})` : ""}`;
 }
 
 export function LoginScreen() {
@@ -66,7 +86,7 @@ export function LoginScreen() {
       await sendPasswordResetEmail(auth, email.trim());
       setResetSent(true);
     } catch (err: any) {
-      setError(friendlyError(err?.code || ""));
+      setError(friendlyError(err?.code || "", err?.message || ""));
     } finally {
       setResetting(false);
     }
@@ -93,7 +113,7 @@ export function LoginScreen() {
         await sendVerificationEmail(cred.user).catch(() => {});
       }
     } catch (err: any) {
-      setError(friendlyError(err?.code || ""));
+      setError(friendlyError(err?.code || "", err?.message || ""));
     } finally {
       setLoading(false);
     }
@@ -105,7 +125,7 @@ export function LoginScreen() {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: any) {
-      setError(friendlyError(err?.code || ""));
+      setError(friendlyError(err?.code || "", err?.message || ""));
     } finally {
       setLoading(false);
     }
