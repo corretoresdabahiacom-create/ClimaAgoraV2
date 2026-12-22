@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Droplets, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import type { HourlyPoint } from "../types";
 
@@ -102,7 +103,19 @@ function edgeAlign(xPct: number): string {
 
 export function TemperatureTrend({ hourly, hours = 24 }: { hourly: HourlyPoint[]; hours?: number }) {
   const points = hourly.slice(0, hours);
-  if (points.length < 2) return null;
+  const chartRef = useRef<HTMLDivElement>(null);
+  const hasChart = points.length >= 2;
+
+  // Saiu da tela e voltou: o traço recomeça da esquerda.
+  useEffect(() => {
+    const box = chartRef.current;
+    if (!box) return;
+    const io = new IntersectionObserver(([e]) => box.querySelector("svg")?.classList.toggle("draw", e.isIntersecting));
+    io.observe(box);
+    return () => io.disconnect();
+  }, [hasChart]);
+
+  if (!hasChart) return null;
 
   const temps = points.map((p) => p.temp);
   const max = Math.max(...temps);
@@ -147,7 +160,7 @@ export function TemperatureTrend({ hourly, hours = 24 }: { hourly: HourlyPoint[]
         </p>
       )}
 
-      <div className="relative mt-2" style={{ height: CHART_HEIGHT }}>
+      <div ref={chartRef} className="relative mt-2" style={{ height: CHART_HEIGHT }}>
         {/* Linhas-guia verticais nas marcas de horário */}
         {ticks.map((i) => (
           <div
@@ -165,16 +178,16 @@ export function TemperatureTrend({ hourly, hours = 24 }: { hourly: HourlyPoint[]
         >
           <defs>
             <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--clay)" stopOpacity="0.6" />
-              <stop offset="100%" stopColor="var(--clay)" stopOpacity="0.1" />
+              <stop offset="0%" stopColor="#ff7a1a" stopOpacity="0.85" />
+              <stop offset="100%" stopColor="#ffb21a" stopOpacity="0.25" />
             </linearGradient>
           </defs>
           <polygon points={areaPts} fill="url(#trend-fill)" />
           <polyline
             points={linePts}
             fill="none"
-            stroke="var(--clay)"
-            strokeWidth="2.25"
+            stroke="#ff8a2a"
+            strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
