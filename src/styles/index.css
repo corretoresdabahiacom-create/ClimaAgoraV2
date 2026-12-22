@@ -316,6 +316,16 @@ button:active:not(:disabled) { scale: 0.95; }
 .sway { transform-origin: 40px 40px; animation: wiggle 1.8s ease-in-out infinite alternate; }
 .pulse { animation: pulse-soft 2s ease-in-out infinite; }
 
+/* Tábua de maré */
+.wave-back { fill: rgba(56, 189, 248, 0.35); animation: wave 7s linear infinite reverse; }
+.wave-front { fill: rgba(14, 165, 233, 0.6); animation: wave 4s linear infinite; }
+.tide-rising { animation: tide 4s ease-in-out infinite; }
+.tide-falling { animation: tide 4s ease-in-out infinite reverse; }
+.tide-peak { animation: float 2.6s ease-in-out infinite alternate; }
+.cards :is(.lucide-circle-arrow-up, .lucide-circle-arrow-down) { animation: float 1.4s ease-in-out infinite alternate; }
+@keyframes wave { to { transform: translateX(-50%); } }
+@keyframes tide { from { transform: translateY(45%); } 80%, to { transform: translateY(0); } }
+
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes sway-x { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }
 @keyframes float { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
