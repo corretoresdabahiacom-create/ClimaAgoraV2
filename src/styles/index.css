@@ -309,11 +309,22 @@ button:active:not(:disabled) { scale: 0.95; }
 .cards .lucide-waves path { animation: sway-x 1.4s ease-in-out infinite alternate; }
 .cards .lucide-gauge path:first-child { transform-origin: 12px 14px; animation: wiggle 2s ease-in-out infinite alternate; }
 
-.draw { animation: draw 1.6s ease-out both; }
+/* Traço da tendência: corre da esquerda para a direita, segura e recomeça. */
+.draw { animation: draw 3.5s ease-in-out infinite both; }
 .grow-x { transform-origin: left; animation: grow-x 1s ease-out both; }
 .grow-y { transform-origin: bottom; animation: grow-y 0.8s ease-out both; }
 .sway { transform-origin: 40px 40px; animation: wiggle 1.8s ease-in-out infinite alternate; }
 .pulse { animation: pulse-soft 2s ease-in-out infinite; }
+
+/* Tábua de maré */
+.wave-back { fill: rgba(56, 189, 248, 0.35); animation: wave 7s linear infinite reverse; }
+.wave-front { fill: rgba(14, 165, 233, 0.6); animation: wave 4s linear infinite; }
+.tide-rising { animation: tide 4s ease-in-out infinite; }
+.tide-falling { animation: tide 4s ease-in-out infinite reverse; }
+.tide-peak { animation: float 2.6s ease-in-out infinite alternate; }
+.cards :is(.lucide-circle-arrow-up, .lucide-circle-arrow-down) { animation: float 1.4s ease-in-out infinite alternate; }
+@keyframes wave { to { transform: translateX(-50%); } }
+@keyframes tide { from { transform: translateY(45%); } 80%, to { transform: translateY(0); } }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes sway-x { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }
@@ -323,7 +334,7 @@ button:active:not(:disabled) { scale: 0.95; }
 @keyframes blink-light { 0%, 55%, 100% { opacity: 0.35; } 60%, 70% { opacity: 1; } 65% { opacity: 0.2; } }
 @keyframes ring { 0%, 70%, 100% { transform: rotate(0); } 75%, 85% { transform: rotate(14deg); } 80%, 90% { transform: rotate(-14deg); } }
 @keyframes eye { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.15); } }
-@keyframes draw { from { clip-path: inset(-10px 100% -10px -10px); } to { clip-path: inset(-10px); } }
+@keyframes draw { from { clip-path: inset(-10px 100% -10px -10px); } 60%, to { clip-path: inset(-10px); } }
 @keyframes grow-x { from { transform: scaleX(0); } }
 @keyframes grow-y { from { transform: scaleY(0); } }
 @keyframes pulse-soft { 50% { opacity: 0.55; } }

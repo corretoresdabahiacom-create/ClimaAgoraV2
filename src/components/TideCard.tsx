@@ -135,13 +135,25 @@ export function TideCard({ lat, lon }: { lat: number; lon: number }) {
           </div>
         )}
 
+        {/* Mar: as ondas correm e o nível sobe ou desce conforme a maré de agora. */}
+        <div className="h-16 mb-3 rounded-xl overflow-hidden bg-sky-500/10" aria-hidden="true">
+          <div className={`relative h-full tide-${currentStatus?.trend ?? "peak"}`}>
+            {["wave-back", "wave-front"].map((w) => (
+              <svg key={w} viewBox="0 0 400 64" preserveAspectRatio="none" className={`${w} absolute left-0 bottom-0 h-full w-[200%]`}>
+                <path d="M0 24 q25 -14 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 V64 H0Z" />
+              </svg>
+            ))}
+          </div>
+        </div>
+
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
           {events.map((ev, i) => {
             const isNext = i === nextIndex;
             return (
               <div
                 key={i}
-                className={`rounded-xl p-2.5 text-center transition-all ${
+                style={{ animationDelay: `${i * 0.12}s` }}
+                className={`animate-fade-in rounded-xl p-2.5 text-center transition-all ${
                   isNext
                     ? "bg-sky-500/20 border border-sky-400/40 scale-[1.03]"
                     : "bg-black/25 border border-transparent"
