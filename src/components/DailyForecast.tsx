@@ -51,7 +51,7 @@ export function DailyForecast({ daily, isAdmin }: { daily: DailyPoint[]; isAdmin
                   </span>
                   <div className="flex-1 h-1.5 rounded-full bg-black/25 relative overflow-hidden">
                     <div
-                      className="absolute h-full rounded-full bg-gradient-to-r from-sky-300 to-amber-300"
+                      className="grow-x absolute h-full rounded-full bg-gradient-to-r from-sky-300 to-amber-300"
                       style={{ left: `${barStart}%`, width: `${barWidth}%` }}
                     />
                   </div>

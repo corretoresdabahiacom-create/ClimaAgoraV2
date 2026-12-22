@@ -4,6 +4,8 @@ import type { WeatherData, GeocodeResult } from "../types";
 import { CitySearchResults } from "./CitySearchResults";
 import { getWeatherCodeInfo } from "../lib/weatherCodes";
 import { TemperatureTrend } from "./TemperatureTrend";
+import { WeatherEffectLayer } from "./WeatherEffectLayer";
+import { WeatherIcon } from "./WeatherIcon";
 
 interface Props {
   weather: WeatherData;
@@ -105,7 +107,12 @@ export function WeatherHero({
         </button>
       )}
 
-      <div className="glass rounded-[20px] p-5">
+      <div className="glass rounded-[20px] p-5 relative overflow-hidden">
+        {/* Céu animado atrás dos dados, fraco para não atrapalhar a leitura. */}
+        <div className="absolute inset-0 opacity-35 pointer-events-none">
+          <WeatherEffectLayer effect={info.effect} isDay={weather.isDay} sunrise={weather.sunrise} sunset={weather.sunset} />
+        </div>
+        <div className="relative z-10">
         <div className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)] font-medium">
           <span className="w-[5px] h-[5px] rounded-full bg-[var(--sage)]" />
           {weather.city ? `${weather.city}${weather.state ? `, ${weather.state}` : ""}` : "Sua localização"}
@@ -116,6 +123,7 @@ export function WeatherHero({
             {Math.round(weather.temp)}
             <span className="text-[26px] font-medium text-[var(--text-secondary)]">°C</span>
           </div>
+          <WeatherIcon name={info.icon} className="w-14 h-14 mt-1 text-sky-300" />
           <div className="text-right pt-2">
             <div className="text-sm font-semibold">{info.label}</div>
             <div className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
@@ -131,6 +139,7 @@ export function WeatherHero({
         <div className="flex items-center gap-1 text-xs text-[var(--text-faint)] mt-3">
           <RefreshCw className="w-3 h-3" />
           Atualizado {timeAgo(weather.fetchedAt)} · {sourceLabel}
+        </div>
         </div>
       </div>
     </div>

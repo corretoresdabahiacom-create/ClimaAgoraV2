@@ -12,7 +12,7 @@ function MoonIllustration({ phase, southern }: { phase: number; southern: boolea
   const wanning = phase > 0.5;
 
   return (
-    <svg viewBox="0 0 80 80" className="w-16 h-16">
+    <svg viewBox="0 0 80 80" className="float w-16 h-16">
       <circle cx={cx} cy={cy} r={r} fill="currentColor" fillOpacity="0.08" />
       <clipPath id="moon-clip">
         <circle cx={cx} cy={cy} r={r} />

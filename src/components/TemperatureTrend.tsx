@@ -160,7 +160,7 @@ export function TemperatureTrend({ hourly, hours = 24 }: { hourly: HourlyPoint[]
         <svg
           viewBox={`0 0 100 ${CHART_HEIGHT}`}
           preserveAspectRatio="none"
-          className="absolute inset-0 w-full h-full overflow-visible"
+          className="draw absolute inset-0 w-full h-full overflow-visible"
           aria-hidden="true"
         >
           <defs>

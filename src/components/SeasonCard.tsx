@@ -40,6 +40,7 @@ function SeasonWheel({ current }: { current: SeasonIndex }) {
       {[0, 1, 2, 3].map((i) => (
         <path
           key={i}
+          className={i === current ? "pulse" : undefined}
           d={quadrantPath(i)}
           fill={i === current ? SEASON_COLORS[i as SeasonIndex] : "currentColor"}
           fillOpacity={i === current ? 1 : 0.08}
@@ -137,7 +138,7 @@ export function SeasonCard() {
 
             <div className="h-1.5 w-full rounded-full bg-black/25 overflow-hidden mt-2">
               <div
-                className="h-full rounded-full"
+                className="grow-x h-full rounded-full"
                 style={{ width: `${pct}%`, background: SEASON_COLORS[info.season] }}
               />
             </div>

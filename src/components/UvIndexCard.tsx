@@ -70,7 +70,7 @@ export function UvIndexCard({
       </div>
       <div className="h-1.5 rounded-full bg-black/25 overflow-hidden mb-3">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-purple-400"
+          className="grow-x h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-purple-400"
           style={{ width: `${pct}%` }}
         />
       </div>
