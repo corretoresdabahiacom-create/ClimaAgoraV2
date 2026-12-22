@@ -10,6 +10,7 @@ import {
 } from "../lib/firebase";
 import { sendVerificationEmail } from "../lib/emailVerification";
 import { clearDeletedNotice, deletedNotice as readDeletedNotice } from "../lib/accountDeletion";
+import { SIGNUP_PATH } from "./LinkModal";
 
 // Senha nova: no mínimo 8 caracteres (antes 6). Quem já tem senha de 6 ou
 // 7 continua entrando; o Firebase (política de senha no console) pode
@@ -56,7 +57,10 @@ function friendlyError(code: string, message = ""): string {
 }
 
 export function LoginScreen() {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  // Quem chega pelo link de cadastro (tela "Link") já abre em "Criar conta".
+  const [mode, setMode] = useState<"signin" | "signup">(() =>
+    window.location.pathname.replace(/\/+$/, "") === SIGNUP_PATH ? "signup" : "signin",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);

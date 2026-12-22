@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, MapPinOff, ShieldCheck, LogOut, HelpCircle, X, UserRound } from "lucide-react";
+import { Loader2, MapPinOff, ShieldCheck, LogOut, HelpCircle, X, UserRound, Link2 } from "lucide-react";
 import { useWeather } from "../hooks/useWeather";
 import { useStreak } from "../hooks/useStreak";
 import { useAchievements } from "../hooks/useAchievements";
@@ -41,6 +41,7 @@ import { getWeatherCodeInfo } from "../lib/weatherCodes";
 import { CitySearchResults } from "./CitySearchResults";
 import { SourcesFooter } from "./SourcesFooter";
 import { AccountModal } from "./AccountModal";
+import { LinkModal } from "./LinkModal";
 import { signOut } from "../lib/firebase";
 import type { AppUser } from "../types";
 
@@ -102,6 +103,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
   const { theme, setTheme } = useTheme();
   const [showHelp, setShowHelp] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
+  const [showLink, setShowLink] = useState(false);
   // Comparação de períodos aberta a partir dos cards de UV / Qualidade do
   // Ar (que ficam lado a lado, em meia largura): o painel abre embaixo
   // dos dois, na largura inteira, para os gráficos caberem.
@@ -132,6 +134,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
     <div className="relative min-h-dvh flex flex-col" style={{ background: "var(--bg)" }}>
       <AchievementToast achievementId={justUnlocked} onDismiss={dismissJustUnlocked} />
       {showHelp && <HelpGuideModal onClose={() => setShowHelp(false)} />}
+      {showLink && <LinkModal onClose={() => setShowLink(false)} />}
       {showAccount && <AccountModal isAdmin={user.role === "admin"} onClose={() => setShowAccount(false)} />}
       <div className="w-full max-w-md sm:max-w-2xl md:max-w-4xl mx-auto flex flex-col flex-1 pb-6">
         <div
@@ -160,6 +163,13 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
                 <ShieldCheck className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
               </button>
             )}
+            <button
+              onClick={() => setShowLink(true)}
+              className="glass rounded-full p-1.5 sm:p-2.5 shrink-0"
+              aria-label="Link de cadastro"
+            >
+              <Link2 className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
+            </button>
             <button
               onClick={() => setShowAccount(true)}
               className="glass rounded-full p-1.5 sm:p-2.5 shrink-0"
