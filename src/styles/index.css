@@ -278,9 +278,61 @@ html:has(dialog.app-dialog[open]) {
   animation: fade-in 0.4s ease-out both;
 }
 
+/* ------------------------------------------------------------------ */
+/* Movimento: cartões, ícones (classes do lucide) e desenhos.          */
+/* ------------------------------------------------------------------ */
+button { transition: scale 0.15s ease, translate 0.2s ease; }
+button:active:not(:disabled) { scale: 0.95; }
+@media (hover: hover) {
+  .cards .glass { transition: translate 0.25s ease, border-color 0.25s ease; }
+  .cards .glass:hover { translate: 0 -3px; border-color: var(--clay-soft); }
+}
+/* Cada cartão surge ao entrar na tela (navegador sem suporte: já aparece). */
+@supports (animation-timeline: view()) {
+  .cards > * {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+}
+@keyframes rise { from { opacity: 0; translate: 0 28px; } to { opacity: 1; translate: none; } }
+
+.cards .lucide-sun { animation: spin 12s linear infinite; }
+.cards :is(.lucide-cloud, .lucide-cloud-sun, .lucide-wind) { animation: sway-x 3s ease-in-out infinite alternate; }
+.cards :is(.lucide-cloud-rain, .lucide-cloud-drizzle, .lucide-cloud-rain-wind, .lucide-cloud-snow) path + path { animation: drip 1s linear infinite; }
+.cards .lucide-cloud-lightning path + path { animation: blink-light 2.2s linear infinite; }
+.cards .lucide-cloud-fog path + path { animation: sway-x 2s ease-in-out infinite alternate; }
+.cards :is(.lucide-droplets, .lucide-thermometer, .lucide-satellite, .lucide-newspaper), .float { animation: float 2.6s ease-in-out infinite alternate; }
+.cards :is(.lucide-leaf, .lucide-moon, .lucide-megaphone) { animation: wiggle 2.8s ease-in-out infinite alternate; }
+.cards :is(.lucide-bell, .lucide-bell-ring) { transform-origin: top center; animation: ring 3s ease-in-out infinite; }
+.cards .lucide-eye { animation: eye 3.5s ease-in-out infinite; }
+.cards .lucide-waves path { animation: sway-x 1.4s ease-in-out infinite alternate; }
+.cards .lucide-gauge path:first-child { transform-origin: 12px 14px; animation: wiggle 2s ease-in-out infinite alternate; }
+
+.draw { animation: draw 1.6s ease-out both; }
+.grow-x { transform-origin: left; animation: grow-x 1s ease-out both; }
+.grow-y { transform-origin: bottom; animation: grow-y 0.8s ease-out both; }
+.sway { transform-origin: 40px 40px; animation: wiggle 1.8s ease-in-out infinite alternate; }
+.pulse { animation: pulse-soft 2s ease-in-out infinite; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes sway-x { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }
+@keyframes float { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
+@keyframes wiggle { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes drip { from { transform: translateY(-2px); opacity: 0; } 40% { opacity: 1; } to { transform: translateY(3px); opacity: 0; } }
+@keyframes blink-light { 0%, 55%, 100% { opacity: 0.35; } 60%, 70% { opacity: 1; } 65% { opacity: 0.2; } }
+@keyframes ring { 0%, 70%, 100% { transform: rotate(0); } 75%, 85% { transform: rotate(14deg); } 80%, 90% { transform: rotate(-14deg); } }
+@keyframes eye { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.15); } }
+@keyframes draw { from { clip-path: inset(-10px 100% -10px -10px); } to { clip-path: inset(-10px); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes pulse-soft { 50% { opacity: 0.55; } }
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-timeline: auto !important;
     transition-duration: 0.001ms !important;
   }
 }

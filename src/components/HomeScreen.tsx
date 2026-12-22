@@ -214,7 +214,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
 
       {!needsLocationConsent && loading && (
         <div className="relative flex flex-1 flex-col items-center justify-center gap-3 text-white/60">
-          <Loader2 className="w-6 h-6 animate-spin" />
+          <img src="/loading.svg" alt="" className="w-28 h-28" />
           <p className="text-sm">{weather ? "Carregando o clima..." : "Localizando você..."}</p>
         </div>
       )}
@@ -234,7 +234,7 @@ export function HomeScreen({ user, onOpenAdmin }: Props) {
       )}
 
       {weather && (
-        <div className="relative animate-fade-in">
+        <div className="cards relative animate-fade-in">
           <WeatherHero
             weather={weather}
             onSearch={searchCity}

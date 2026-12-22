@@ -62,7 +62,7 @@ export function AirQualityCard({
       </div>
 
       <div className="h-1.5 rounded-full bg-black/25 overflow-hidden mb-3">
-        <div className={`h-full rounded-full ${level.bar}`} style={{ width: `${pct}%` }} />
+        <div className={`grow-x h-full rounded-full ${level.bar}`} style={{ width: `${pct}%` }} />
       </div>
 
       <p className="text-xs text-white/65 mt-auto">{level.advice}</p>

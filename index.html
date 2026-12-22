@@ -20,8 +20,16 @@
 
     <!-- Suporte a instalação/tema no Android/Chrome -->
     <meta name="mobile-web-app-capable" content="yes" />
+    <style>
+      #splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--bg, #1c1a17); color: var(--text-primary, #f5f1ea); font: 700 1.25rem system-ui, sans-serif; }
+      #splash[hidden] { display: none; }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Carregando o ClimaAgora">
+      <img src="/loading.svg" alt="" width="160" height="160" />
+      <span>ClimaAgora</span>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { useAuth } from "./hooks/useAuth";
 import { useHeartbeat } from "./hooks/useHeartbeat";
 import { LoginScreen } from "./components/LoginScreen";
@@ -40,13 +39,20 @@ export default function App() {
     };
   }, [signedInUid]);
 
-  if (loading) {
-    return (
-      <div className="sky-clear-night min-h-dvh flex items-center justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-white/65" />
-      </div>
-    );
-  }
+  // A abertura animada vive no index.html (aparece antes do JavaScript
+  // chegar). Fica pelo menos 1,2 s, para a animação não só piscar.
+  useEffect(() => {
+    const splash = document.getElementById("splash");
+    if (!splash) return;
+    if (loading) {
+      splash.hidden = false;
+      return;
+    }
+    const id = setTimeout(() => (splash.hidden = true), Math.max(0, 1200 - performance.now()));
+    return () => clearTimeout(id);
+  }, [loading]);
+
+  if (loading) return null;
 
   if (firebaseUser && error) {
     return (

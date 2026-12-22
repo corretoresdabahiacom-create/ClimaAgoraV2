@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+<style>
+.sun{transform-origin:104px 52px;animation:spin 9s linear infinite}
+.back{animation:drift 3.2s ease-in-out infinite alternate-reverse}
+.front{animation:drift 2.4s ease-in-out infinite alternate}
+.drop{animation:fall .9s linear infinite;opacity:0}
+.bolt{animation:flash 2.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes drift{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
+@keyframes fall{from{transform:translate(0,-6px);opacity:0}25%{opacity:1}to{transform:translate(-8px,26px);opacity:0}}
+@keyframes flash{0%,55%,100%{opacity:.12}60%,70%{opacity:1}65%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.drop,.bolt{opacity:1!important}}
+</style>
+<g class="sun" stroke="#f2b544" stroke-width="5" stroke-linecap="round">
+<circle cx="104" cy="52" r="19" fill="#f2b544" stroke="none"/>
+<path d="M104 22v-9M104 82v9M74 52h-9M134 52h9M83 31l-6-6M125 73l6 6M83 73l-6 6M125 31l6-6"/>
+</g>
+<g class="back" fill="#8a9bb0"><circle cx="56" cy="70" r="18"/><circle cx="80" cy="62" r="23"/><rect x="36" y="68" width="68" height="22" rx="11"/></g>
+<path class="bolt" fill="#ffd84d" d="M82 98 66 124h12l-7 24 27-33H85l9-17z"/>
+<g stroke="#6fb7e8" stroke-width="5" stroke-linecap="round">
+<path class="drop" d="M52 108l-4 10"/><path class="drop" style="animation-delay:-.3s" d="M68 110l-4 10"/>
+<path class="drop" style="animation-delay:-.6s" d="M108 108l-4 10"/><path class="drop" style="animation-delay:-.15s" d="M124 106l-4 10"/>
+</g>
+<g class="front" fill="#c7d3e0"><circle cx="66" cy="84" r="18"/><circle cx="92" cy="76" r="25"/><circle cx="114" cy="88" r="15"/><rect x="44" y="82" width="86" height="22" rx="11"/></g>
+</svg>

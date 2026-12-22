@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CloudSun, Mail, Lock, Loader2 } from "lucide-react";
+import { Mail, Lock, Loader2 } from "lucide-react";
 import {
   auth,
   signInWithEmailAndPassword,
@@ -139,9 +139,7 @@ export function LoginScreen() {
     <div className="sky-clear-night relative min-h-dvh flex items-center justify-center px-5 py-10">
       <div className="w-full max-w-sm animate-fade-in">
         <div className="flex flex-col items-center gap-3 mb-10">
-          <div className="glass w-16 h-16 rounded-2xl flex items-center justify-center">
-            <CloudSun className="w-8 h-8" strokeWidth={1.5} />
-          </div>
+          <img src="/loading.svg" alt="" className="w-28 h-28" />
           <h1 className="text-2xl font-bold tracking-tight">ClimaAgora</h1>
           <p className="text-sm text-white/65">Clima e alertas oficiais, sem enrolação.</p>
         </div>

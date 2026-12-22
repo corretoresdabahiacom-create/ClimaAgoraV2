@@ -22,8 +22,11 @@ export function WindCompassCard({
           <text x="10" y="43" textAnchor="middle" fontSize="12" fontWeight="600" fill="currentColor" fillOpacity="0.75">O</text>
           <text x="70" y="43" textAnchor="middle" fontSize="12" fontWeight="600" fill="currentColor" fillOpacity="0.75">L</text>
           <g transform={`rotate(${windDirection}, 40, 40)`} className="text-sky-300">
-            <line x1="40" y1="40" x2="40" y2="12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-            <polygon points="40,8 35,18 45,18" fill="currentColor" />
+            {/* A agulha balança em torno da direção real. */}
+            <g className="sway">
+              <line x1="40" y1="40" x2="40" y2="12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+              <polygon points="40,8 35,18 45,18" fill="currentColor" />
+            </g>
           </g>
           <circle cx="40" cy="40" r="3" fill="currentColor" />
         </svg>

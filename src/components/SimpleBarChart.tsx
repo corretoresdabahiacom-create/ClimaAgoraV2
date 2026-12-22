@@ -65,7 +65,7 @@ export function SimpleBarChart({
                       </span>
                     )}
                     <div
-                      className={`w-full max-w-[26px] rounded-t-md transition-all ${
+                      className={`grow-y w-full max-w-[26px] rounded-t-md transition-all ${
                         d.isSecondary ? "bg-white/25" : "bg-gradient-to-t from-sky-500 to-sky-300"
                       } ${selected ? "ring-2 ring-white" : ""}`}
                       style={{ height: `${pct}%` }}
