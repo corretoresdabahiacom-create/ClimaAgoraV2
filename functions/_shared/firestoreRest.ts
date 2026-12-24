@@ -117,7 +117,10 @@ export async function listUsersWithPushTokens(
       users.push({
         uid: String(doc.name).split("/").pop()!,
         fcmTokens,
-        favoriteCities: Array.isArray(parseFirestoreValue(fields.favoriteCities)) ? parseFirestoreValue(fields.favoriteCities) : [],
+        // O próprio usuário grava a lista: item sem coordenada numérica derrubava o envio para todos.
+        favoriteCities: [parseFirestoreValue(fields.favoriteCities)]
+          .flat()
+          .filter((f: any) => Number.isFinite(f?.lat) && Number.isFinite(f?.lon)),
         seenAlertIds: Array.isArray(parseFirestoreValue(fields.seenAlertIds)) ? parseFirestoreValue(fields.seenAlertIds) : [],
         suspended: parseFirestoreValue(fields.suspended) === true,
         blocked: parseFirestoreValue(fields.blocked) === true,
