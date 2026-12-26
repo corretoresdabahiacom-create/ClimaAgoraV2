@@ -44,7 +44,12 @@ export function DailyForecast({ daily, isAdmin }: { daily: DailyPoint[]; isAdmin
             return (
               <div key={d.date} className="flex flex-col gap-1 py-2.5 text-sm">
                 <div className="flex items-center gap-3">
-                  <span className="w-9 font-medium capitalize">{label}</span>
+                  <span className="w-9 font-medium capitalize leading-tight">
+                    {label}
+                    <span className="block text-[11px] font-normal text-white/65">
+                      {d.date.slice(8, 10)}/{d.date.slice(5, 7)}
+                    </span>
+                  </span>
                   <Icon className="w-5 h-5 shrink-0" />
                   <span className="w-9 text-right text-white/65">
                     {Math.round(d.tempMin)}°
